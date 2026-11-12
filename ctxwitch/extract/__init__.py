@@ -1,6 +1,7 @@
 """Behavioral-surface extraction from agent code.
 
-Turns framework code (Google ADK, LangGraph, raw Anthropic/OpenAI calls) into
+Turns framework code (Google ADK, raw Anthropic/OpenAI/Gemini calls) and
+prompt/config files into
 the canonical snapshot CBIA already understands, so `witch diff` works on a
 repo of Python agents — not just on witch.yaml. Static/AST-based: scanning
 never imports or executes the target code.
@@ -26,7 +27,9 @@ from ctxwitch.extract.extractor import (
 )
 from ctxwitch.extract.scope import PathScope, classify_path, detect_moves, is_analyzed
 
-# Import adapters for their registration side effects.
+# Import adapters for their registration side effects. Order matters only
+# for ties: framework adapters claim calls by import origin; the raw-SDK
+# generic adapter is the last resort.
 from ctxwitch.extract.adapters import adk as _adk  # noqa: F401
 from ctxwitch.extract.adapters import generic as _generic  # noqa: F401
 

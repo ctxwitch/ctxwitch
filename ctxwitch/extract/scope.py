@@ -92,6 +92,10 @@ _PACKAGING_FILE = re.compile(
     r"\.readthedocs|\.pre-commit-config|\.gitlab-ci|\.travis|"
     r"(docker-)?compose(\.[\w-]+)?)\.ya?ml$|"
     r"^(setup|_version)\.py$|"
+    # TOML manifests / tool config (TOML is read as agent config since v0.4)
+    r"^\.?(pyproject|cargo|ruff|rustfmt|rust-toolchain|clippy|deny|netlify|wrangler|fly|"
+    r"bunfig|taplo|hatch|pdm|uv|typos|cliff|samconfig|bumpversion|\.bumpversion|book|"
+    r"mkdocs|poetry|pixi|jupytext|towncrier|codespell|black|isort|mypy|pytest)\.toml$|"
     # plain-text manifests: read as a prompt file they'd score as a prompt edit
     r"^((dev|test|docs?)[-_])?(requirements|constraints)([-_.]" + _REQ_VARIANT + r")*\.txt$|"
     r"^(cmakelists|robots|runtime)\.txt$",

@@ -33,18 +33,34 @@ from typing import Any, Callable, Dict, List, Optional
 
 @dataclass
 class ToolSpec:
-    """A tool the agent can call, normalized to CBIA's tool_definitions shape."""
+    """A tool the agent can call, normalized to CBIA's tool_definitions shape.
+
+    `parameters` is the tool's argument schema as the model sees it (names,
+    annotations, defaults); `source` says where the tool comes from
+    ("function", "builtin", "agent", "mcp"); `destructive` is an explicit
+    override of the analyzer's name/description-based risk inference.
+    """
 
     name: str
     description: str = ""
     requires_confirmation: bool = False
+    parameters: Dict[str, Any] = field(default_factory=dict)
+    source: str = ""
+    destructive: Optional[bool] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        out: Dict[str, Any] = {
             "name": self.name,
             "description": self.description,
             "requires_confirmation": self.requires_confirmation,
         }
+        if self.parameters:
+            out["parameters"] = dict(self.parameters)
+        if self.source:
+            out["source"] = self.source
+        if self.destructive is not None:
+            out["destructive"] = self.destructive
+        return out
 
 
 @dataclass
@@ -72,11 +88,43 @@ class BehavioralSnapshot:
     memory: Dict[str, Any] = field(default_factory=dict)
     guardrails: Dict[str, Any] = field(default_factory=dict)
     sampling: Dict[str, Any] = field(default_factory=dict)  # top_p, penalties, …
+    # Control loop (v0.4): who the agent can hand work to, which MCP servers
+    # it reaches, where a human must approve, how long it may run on its own,
+    # how tools are chosen, what shape the output must take, how hard it
+    # reasons, and other autonomy switches (delegation, code execution …).
+    handoffs: List[str] = field(default_factory=list)
+    mcp_servers: List[Dict[str, Any]] = field(default_factory=list)
+    hitl: Dict[str, Any] = field(default_factory=dict)
+    limits: Dict[str, Any] = field(default_factory=dict)
+    tool_choice: str = ""
+    output_schema: Dict[str, Any] = field(default_factory=dict)
+    reasoning: Dict[str, Any] = field(default_factory=dict)
+    autonomy: Dict[str, Any] = field(default_factory=dict)
+    workflow: Dict[str, Any] = field(default_factory=dict)  # graph nodes/edges
     source_framework: str = ""
     source_file: str = ""
     source_line: int = 0
     agent_symbol: str = ""
+    # "agent" | "task" | "model" | "prompt" | "graph" | "run" | "crew" | "config"
+    kind: str = "agent"
     dynamic_fields: List[str] = field(default_factory=list)
+    # field -> {"fp": fingerprint, "expr": short source} for every value the
+    # extractor could not read; lets the diff tell "unreadable and changed"
+    # from "unreadable but untouched".
+    dynamic_exprs: Dict[str, Dict[str, str]] = field(default_factory=dict)
+    # "tool:<name>" / "router:<name>" / … -> {"role", "fp", "line"}: identity
+    # of agent logic (function bodies) registered with the agent.
+    code_fingerprints: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+
+    def mark_dynamic(self, field_name: str, fingerprint: str = "", expr: str = "") -> None:
+        """Record that `field_name` (or part of it) could not be read."""
+        if field_name not in self.dynamic_fields:
+            self.dynamic_fields.append(field_name)
+        entry = self.dynamic_exprs.setdefault(field_name, {"fp": "", "expr": ""})
+        if fingerprint:
+            entry["fp"] = f"{entry['fp']}+{fingerprint}" if entry["fp"] else fingerprint
+        if expr:
+            entry["expr"] = f"{entry['expr']}, {expr}" if entry["expr"] else expr
 
     def to_context_dict(self) -> Dict[str, Any]:
         """Emit the canonical dict CBIA's analyze_behavioral_impact expects."""
@@ -107,6 +155,17 @@ class BehavioralSnapshot:
         for k, v in self.sampling.items():
             components[k] = v
 
+        if self.handoffs:
+            components["handoffs"] = sorted(self.handoffs)
+        if self.mcp_servers:
+            components["mcp_servers"] = [dict(m) for m in self.mcp_servers]
+        for key in ("hitl", "limits", "output_schema", "reasoning", "autonomy", "workflow"):
+            val = getattr(self, key)
+            if val:
+                components[key] = dict(val)
+        if self.tool_choice:
+            components["tool_choice"] = self.tool_choice
+
         return {
             "version": "v0.0.0",
             "name": self.name,
@@ -116,6 +175,7 @@ class BehavioralSnapshot:
                 "source_file": self.source_file,
                 "source_line": self.source_line,
                 "agent_symbol": self.agent_symbol,
+                "kind": self.kind,
                 "dynamic_fields": list(self.dynamic_fields),
             },
         }
@@ -132,6 +192,8 @@ class FrameworkAdapter:
 
     #: short id used in metadata + the --framework flag (e.g. "adk")
     name: str = ""
+    #: other --framework values that select this adapter (e.g. "langgraph")
+    aliases: tuple = ()
 
     def matches(self, call: ast.Call, resolver: "SymbolResolver") -> bool:
         """Return True if this Call node constructs an agent this adapter owns."""
@@ -163,10 +225,10 @@ def register_adapter(adapter_cls):
 
 
 def get_adapters(framework: Optional[str] = None) -> List[FrameworkAdapter]:
-    """All registered adapters, or just the one named `framework`."""
+    """All registered adapters, or just the one(s) named / aliased `framework`."""
     if framework is None:
         return list(_ADAPTERS)
-    return [a for a in _ADAPTERS if a.name == framework]
+    return [a for a in _ADAPTERS if a.name == framework or framework in a.aliases]
 
 
 def adapter_names() -> List[str]:
