@@ -243,7 +243,11 @@ def format_behavioral_report(report: BehavioralReport) -> str:
 
     changed = report.changed_dimensions
     if not changed:
-        lines.append("No behavioral changes detected.")
+        if report.unreadable:
+            lines.append("No readable behavioral changes detected.")
+            lines.extend(_format_unresolved(report))
+        else:
+            lines.append("No behavioral changes detected.")
         return "\n".join(lines)
 
     lines.append("Dimension Scorecard:")
@@ -266,4 +270,18 @@ def format_behavioral_report(report: BehavioralReport) -> str:
                 lines.append(f"      - {old_short}")
                 lines.append(f"      + {new_short}")
 
+    if report.unreadable:
+        lines.extend(_format_unresolved(report))
+
     return "\n".join(lines)
+
+
+def _format_unresolved(report: BehavioralReport) -> List[str]:
+    """The "couldn't read" block: changed fields the analyzer could not score."""
+    lines = ["", "Couldn't read (changed, but not statically analyzable — review by hand):"]
+    for u in report.unresolved:
+        dims = ", ".join(d.display_name for d in u.dimensions) or "any prompt-driven dimension"
+        who = f"[{u.agent}] " if u.agent else ""
+        lines.append(f"  [?] {who}{u.field} — may affect {dims}")
+        lines.append(f"      {u.reason}")
+    return lines

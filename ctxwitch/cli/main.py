@@ -315,6 +315,8 @@ def _show_behavioral_impact(store, ref: str, use_judge: bool = False):
 
     console.print(table)
 
+    _render_unresolved(report)
+
     tier6_details = [d for d in report.details if d.startswith("[Tier 6")]
     if tier6_details:
         console.print()
@@ -1030,6 +1032,22 @@ def branches():
         sys.exit(1)
 
 
+def _render_unresolved(report):
+    """Print the couldn't-read block: changed fields excluded from the severity."""
+    unresolved = getattr(report, "unresolved", None) or []
+    if not unresolved:
+        return
+    console.print(
+        "\n[bold yellow]? Couldn't read[/] [dim]— changed, but not statically "
+        "analyzable; not included in the severity above. Review by hand:[/]"
+    )
+    for u in unresolved:
+        dims = ", ".join(d.display_name for d in u.dimensions) or "any prompt-driven dimension"
+        who = f"[{u.agent}] " if u.agent else ""
+        console.print(f"  [yellow]?[/] {who}[bold]{u.field}[/] [dim](may affect {dims})[/]")
+        console.print(f"      [dim]{u.reason}[/]")
+
+
 def _render_cbia_report(report):
     """CBIA scorecard used by `scan --diff` (full 12-dimension view, shared style w/ diff)."""
     from ctxwitch.core.dimensions import Dimension
@@ -1078,6 +1096,7 @@ def _render_cbia_report(report):
             )
 
     console.print(table)
+    _render_unresolved(report)
 
 
 @cli.command()

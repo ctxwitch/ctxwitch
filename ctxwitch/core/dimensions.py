@@ -86,13 +86,113 @@ class DimensionImpact:
 
 
 @dataclass
+class UnresolvedChange:
+    """A behavior-bearing field that changed but could not be read statically.
+
+    Static extraction can't evaluate a prompt loaded from a file at runtime, a
+    model name taken from settings, a tool list built by a function, or the
+    body of a function registered as a tool. When such a field *changed*
+    between the two versions, the analyzer can't score it — and it must not
+    pretend nothing happened. Each entry says what changed, which behavioral
+    dimensions it can touch (empty when it could touch any), and why it
+    couldn't be read. It never carries a severity: severities are only given
+    to changes the analyzer actually read.
+
+    kind:
+        "dynamic_value"  the field's value is computed at runtime
+                         (call, attribute, env var, import, f-string part)
+        "code_change"    the body of agent logic changed (a function
+                         registered as a tool, router, graph node, guardrail
+                         or callback, or a helper it calls)
+    """
+
+    field: str
+    reason: str
+    dimensions: List[Dimension] = field(default_factory=list)
+    kind: str = "dynamic_value"
+    agent: str = ""
+    old_expr: str = ""
+    new_expr: str = ""
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "field": self.field,
+            "kind": self.kind,
+            "agent": self.agent,
+            "dimensions": [d.value for d in self.dimensions],
+            "reason": self.reason,
+            "old": self.old_expr,
+            "new": self.new_expr,
+        }
+
+
+@dataclass
 class BehavioralReport:
-    """Full behavioral impact report across all dimensions."""
+    """Full behavioral impact report across all dimensions.
+
+    `compound_severity` scores only what the analyzer could read. When a
+    changed field could not be read (see UnresolvedChange), it is listed in
+    `unresolved` and `unreadable` is True — independent of the severity, so a
+    report can be NO_CHANGE *and* unreadable ("nothing readable changed, but
+    something we couldn't read did").
+    """
 
     impacts: List[DimensionImpact] = field(default_factory=list)
     compound_severity: Severity = Severity.NO_CHANGE
     summary: str = ""
     details: List[str] = field(default_factory=list)
+    unresolved: List[UnresolvedChange] = field(default_factory=list)
+
+    @property
+    def unreadable(self) -> bool:
+        """True when a changed behavior-bearing field couldn't be read."""
+        return bool(self.unresolved)
+
+    @property
+    def unreadable_fields(self) -> List[str]:
+        out: List[str] = []
+        for u in self.unresolved:
+            if u.field not in out:
+                out.append(u.field)
+        return out
+
+    @property
+    def unreadable_dimensions(self) -> List[Dimension]:
+        out: List[Dimension] = []
+        for u in self.unresolved:
+            for d in u.dimensions:
+                if d not in out:
+                    out.append(d)
+        return out
+
+    @property
+    def unreadable_reason(self) -> str:
+        """One human-readable sentence per unresolved field ('' if none)."""
+        return " ".join(u.reason for u in self.unresolved)
+
+    @property
+    def status(self) -> str:
+        """Coarse read status for consumers that want one label.
+
+        "no_change"            nothing changed that the analyzer could see
+        "changed"              readable changes only
+        "couldnt_read"         no readable change, but a changed field was
+                               unreadable
+        "changed+couldnt_read" both
+        Severity semantics are untouched; this is an additional view.
+        """
+        changed = self.compound_severity > Severity.NO_CHANGE
+        if self.unresolved:
+            return "changed+couldnt_read" if changed else "couldnt_read"
+        return "changed" if changed else "no_change"
+
+    def attach_unresolved(self, items: List["UnresolvedChange"]) -> None:
+        """Record couldn't-read entries and refresh summary/details."""
+        for item in items:
+            self.unresolved.append(item)
+            label = f"[{item.agent}] " if item.agent else ""
+            self.details.append(f"[Couldn't read] {label}{item.field}: {item.reason}")
+        self.compute_compound_severity()
 
     @property
     def changed_dimensions(self) -> List[DimensionImpact]:
@@ -114,6 +214,12 @@ class BehavioralReport:
         """
         if not self.impacts:
             self.compound_severity = Severity.NO_CHANGE
+            if self.unresolved:
+                self.summary = (
+                    "No readable behavioral changes; couldn't read "
+                    f"{len(self.unreadable_fields)} changed field(s): "
+                    + ", ".join(self.unreadable_fields)
+                )
             return
 
         max_severity = max(i.severity for i in self.impacts)
@@ -147,3 +253,11 @@ class BehavioralReport:
             self.summary = "; ".join(parts)
         else:
             self.summary = "No behavioral changes"
+
+        if self.unresolved:
+            fields = ", ".join(self.unreadable_fields)
+            note = f"couldn't read {len(self.unreadable_fields)} changed field(s): {fields}"
+            if parts:
+                self.summary = f"{self.summary}; {note}"
+            else:
+                self.summary = f"No readable behavioral changes; {note}"
