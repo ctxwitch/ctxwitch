@@ -99,11 +99,27 @@ class CISkip:
 
 
 @dataclass
+class CIUnreadable:
+    """A changed behavior-bearing field the analyzer could not read.
+
+    Listed for review; never part of the severity or the block verdict.
+    """
+
+    file: str
+    field: str
+    reason: str
+    dimensions: List[str] = field(default_factory=list)
+    kind: str = "dynamic_value"
+    surface: str = AGENT
+
+
+@dataclass
 class CIReport:
     changes: List[CIChange] = field(default_factory=list)
     files_scanned: int = 0
     moves: List[CIMove] = field(default_factory=list)
     skipped: List[CISkip] = field(default_factory=list)
+    unreadable: List[CIUnreadable] = field(default_factory=list)
     compound_severity: Severity = Severity.NO_CHANGE
     fail_on: Optional[Severity] = Severity.BREAKING
 
@@ -118,8 +134,12 @@ class CIReport:
         if not self.changes:
             body = (
                 "No behavioral changes detected in this PR's agent config or code.\n"
+                if not self.unreadable else
+                "No *readable* behavioral changes detected — but some changed fields "
+                "could not be analyzed (see below).\n"
             )
-            return title + "\n" + body + self._scope_notes() + _footer(version)
+            return (title + "\n" + body + self._unreadable_notes() + self._scope_notes()
+                    + _footer(version))
 
         # order most-severe first
         rows = sorted(self.changes, key=lambda c: -int(c.severity))
@@ -150,7 +170,22 @@ class CIReport:
             if self.blocked
             else "\n**Policy result:** ✅ passed\n"
         )
-        return title + header + table + verdict + self._scope_notes() + _footer(version)
+        return (title + header + table + verdict + self._unreadable_notes()
+                + self._scope_notes() + _footer(version))
+
+    def _unreadable_notes(self) -> str:
+        if not self.unreadable:
+            return ""
+        out = ("\n**❓ Couldn't read** — changed, but not statically analyzable; "
+               "not part of the severity or the policy result. Review by hand:\n\n"
+               "| File | Field | May affect | Why |\n|---|---|---|---|\n")
+        for u in self.unreadable:
+            reason = u.reason.replace("|", "\\|").strip()
+            if len(reason) > 120:
+                reason = reason[:117] + "…"
+            dims = ", ".join(u.dimensions) or "any prompt-driven dimension"
+            out += f"| `{u.file}` | {u.field} | {dims} | {reason} |\n"
+        return out
 
     def _scope_notes(self) -> str:
         out = ""
@@ -190,6 +225,17 @@ class CIReport:
                     "advisory": c.advisory,
                 }
                 for c in self.changes
+            ],
+            "unreadable": [
+                {
+                    "file": u.file,
+                    "surface": u.surface,
+                    "field": u.field,
+                    "kind": u.kind,
+                    "dimensions": list(u.dimensions),
+                    "reason": u.reason,
+                }
+                for u in self.unreadable
             ],
             "moves": [{"from": m.old_file, "to": m.new_file} for m in self.moves],
             "skipped": [{"file": s.file, "reason": s.reason} for s in self.skipped],
@@ -243,12 +289,21 @@ def run_ci(
         del sources[old_path], sources[new_path]
 
     for path, (old_src, new_src) in sources.items():
-        impacts = _analyze_file(path, old_src, new_src, framework)
+        impacts, unresolved = _analyze_file(path, old_src, new_src, framework)
         surface = classify_path(path).surface
         for dim, sev, reason in impacts:
             if sev > Severity.NO_CHANGE:
                 report.changes.append(CIChange(str(path), dim, sev, reason, surface))
-        if impacts:
+        for u in unresolved:
+            report.unreadable.append(CIUnreadable(
+                file=str(path),
+                field=(f"[{u.agent}] " if u.agent else "") + u.field,
+                reason=u.reason,
+                dimensions=[d.display_name for d in u.dimensions],
+                kind=u.kind,
+                surface=surface,
+            ))
+        if impacts or unresolved:
             report.files_scanned += 1
 
     if report.changes:
@@ -269,20 +324,20 @@ def _ci_kind(path) -> Optional[str]:
 
 
 def _analyze_file(path, old_src, new_src, framework):
-    """Return [(dimension, severity, reason)] for one changed file, or []."""
+    """Return ([(dimension, severity, reason)], [UnresolvedChange]) for one file."""
     kind = _ci_kind(path)
     if kind is None:
-        return []
+        return [], []
     try:
         if kind == "config" and _is_yaml(path):
             old, new = _load_yaml(old_src), _load_yaml(new_src)
             # A witch.yaml context keeps its native CBIA path.
             if _is_context(old) or _is_context(new):
-                return _impacts(analyze_behavioral_impact(old or {}, new or {}))
+                return _impacts(analyze_behavioral_impact(old or {}, new or {})), []
         return _analyze_code(path, old_src, new_src, framework)
     except Exception:
         # A single malformed file must never fail the whole CI run.
-        return []
+        return [], []
 
 
 def _has_surface(path, src, framework) -> bool:
@@ -310,6 +365,8 @@ def _carries_behavior(snap) -> bool:
         snap.system_prompt.strip() or snap.model or snap.temperature is not None
         or snap.max_tokens is not None or snap.tools or snap.blocked_topics
         or snap.guardrails or snap.rag_config or snap.memory or snap.sampling
+        or snap.handoffs or snap.mcp_servers or snap.hitl or snap.limits
+        or snap.tool_choice or snap.output_schema or snap.reasoning or snap.autonomy
     )
 
 
@@ -325,13 +382,13 @@ def _analyze_code(path, old_src, new_src, framework):
     from ctxwitch.extract.extractor import diff_code
 
     if not old_src and not new_src:
-        return []
+        return [], []
     report, old_snap, new_snap = diff_code(
         old_src or "", new_src or "", source_file=str(path), framework=framework
     )
     if old_snap is None and new_snap is None:
-        return []  # no agent in this file
-    return _impacts(report)
+        return [], []  # no agent in this file
+    return _impacts(report), list(getattr(report, "unresolved", []) or [])
 
 
 def _impacts(report):
