@@ -314,11 +314,12 @@ def analyze_tool_changes(
 
         old_desc = old_t.get("description", "")
         new_desc = new_t.get("description", "")
-        if old_desc != new_desc:
+        if old_desc != new_desc and " ".join(old_desc.split()) != " ".join(new_desc.split()):
+            severity, note = _description_change_severity(old_desc, new_desc)
             impacts.append(DimensionImpact(
                 dimension=Dimension.TOOLS_CAPABILITY,
-                severity=Severity.SIGNIFICANT,
-                reason=f"Tool '{name}' description changed. Model may route to this tool differently.",
+                severity=severity,
+                reason=f"Tool '{name}' description changed{note}. Model may route to this tool differently.",
                 old_signal=old_desc[:80],
                 new_signal=new_desc[:80],
             ))
@@ -346,6 +347,39 @@ def analyze_tool_changes(
             ))
 
     return impacts
+
+
+_DIRECTIVE_TOKENS = {"not", "never", "no", "only", "must", "don't", "dont", "do", "cannot",
+                     "can't", "always", "without", "unless", "except", "all", "any"}
+
+
+def _description_change_severity(old: str, new: str) -> Tuple[Severity, str]:
+    """Grade a tool-description edit: typo/wording fix vs a real rewrite.
+
+    The description is what the model reads to decide when to call the tool,
+    so a rewrite is SIGNIFICANT. A near-identical edit (spelling, punctuation)
+    is COSMETIC and a light rewording MINOR — unless it touches a negation,
+    a scope word ("only", "never") or a number.
+    """
+    import difflib
+    import re as _re
+
+    if not old.strip() or not new.strip():
+        return Severity.SIGNIFICANT, ""
+    a, b = " ".join(old.lower().split()), " ".join(new.lower().split())
+    ratio = difflib.SequenceMatcher(None, a, b).ratio()
+
+    def marks(text):
+        words = set(_re.findall(r"[a-z']+", text))
+        return words & _DIRECTIVE_TOKENS, set(_re.findall(r"\d+(?:\.\d+)?", text))
+
+    if marks(a) != marks(b):
+        return Severity.SIGNIFICANT, ""
+    if ratio >= 0.9:
+        return Severity.COSMETIC, " (wording/spelling only)"
+    if ratio >= 0.75:
+        return Severity.MINOR, " (light rewording)"
+    return Severity.SIGNIFICANT, ""
 
 
 def analyze_rag_changes(

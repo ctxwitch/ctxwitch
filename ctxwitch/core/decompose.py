@@ -264,9 +264,35 @@ def decompose_prompt(text: str) -> DecomposedPrompt:
     return DecomposedPrompt(raw_text=text, segments=segments)
 
 
+_SOFT_WRAP_END = re.compile(r"[.!?:;]\s*$")
+
+
+def _join_soft_wraps(lines: List[str]) -> List[str]:
+    """Re-join a sentence that was hard-wrapped across lines.
+
+    A line that doesn't end a sentence followed by a line that starts in
+    lowercase is one sentence wrapped for width ("Always verify the
+    customer's\nidentity before ..."). Splitting it would make re-wrapping a
+    prompt — a pure formatting edit — look like rewritten directives.
+    """
+    out: List[str] = []
+    for raw in lines:
+        line = raw.strip()
+        if (
+            out and line and out[-1].strip()
+            and line[0].islower()
+            and not _SOFT_WRAP_END.search(out[-1])
+            and not out[-1].lstrip().startswith("#")
+        ):
+            out[-1] = out[-1].rstrip() + " " + line
+        else:
+            out.append(raw)
+    return out
+
+
 def _split_into_sentences(text: str) -> List[str]:
     """Split prompt text into sentences/clauses for classification."""
-    lines = text.split("\n")
+    lines = _join_soft_wraps(text.split("\n"))
     sentences = []
 
     for line in lines:

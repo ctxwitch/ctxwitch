@@ -76,6 +76,11 @@ def analyze_behavioral_impact(
     new_prompt = new_comp.get("system_prompt", "")
     segment_matches = None
 
+    # A whitespace-only edit (re-wrapping, blank lines, trailing spaces) is
+    # formatting, not a behavioral change.
+    if _same_modulo_whitespace(old_prompt, new_prompt):
+        new_prompt = old_prompt
+
     if old_prompt != new_prompt:
         old_decomposed = decompose_prompt(old_prompt)
         new_decomposed = decompose_prompt(new_prompt)
@@ -105,6 +110,12 @@ def analyze_behavioral_impact(
         _run_judge_tier(report, old_prompt, new_prompt, segment_matches)
 
     return report
+
+
+def _same_modulo_whitespace(a: Any, b: Any) -> bool:
+    if not isinstance(a, str) or not isinstance(b, str):
+        return a == b
+    return " ".join(a.split()) == " ".join(b.split())
 
 
 def _run_judge_tier(
