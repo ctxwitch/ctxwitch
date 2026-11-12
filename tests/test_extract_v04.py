@@ -181,3 +181,19 @@ def test_toml_manifests_are_out_of_scope_but_agent_toml_is_in():
     for path in ("config/helpdesk.toml", "agent/prompts.toml", "prompts/system.j2",
                  "prompts/recipes.prompt"):
         assert classify_path(path).surface == AGENT, path
+
+
+def test_star_kwargs_from_a_dict_constant_are_read():
+    src = 'PARAMS = {{"model": "gpt-4o", "temperature": {t}}}\nr = client.chat.completions.create(**PARAMS, messages=m)\n'
+    snap = extract_snapshot(src.format(t=0.1))
+    assert snap.model == "gpt-4o" and snap.temperature == 0.1
+    report, _, _ = diff_code(src.format(t=0.1), src.format(t=0.9))
+    assert report.compound_severity >= Severity.SIGNIFICANT
+
+
+def test_opaque_star_kwargs_change_is_unreadable_untouched_is_not():
+    src = 'def ask(m, cfg):\n    return client.chat.completions.create(model="gpt-4o", messages=m, **{v})\n'
+    report, _, _ = diff_code(src.format(v="cfg"), src.format(v="cfg.overrides"))
+    assert report.unreadable_fields == ["kwargs"]
+    report, _, _ = diff_code(src.format(v="cfg"), "# c\n" + src.format(v="cfg"))
+    assert not report.unreadable

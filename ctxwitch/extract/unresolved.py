@@ -47,6 +47,7 @@ FIELD_DIMENSIONS: Dict[str, List[Dimension]] = {
     "guardrails": [D.SAFETY],
     "rag_config": [D.KNOWLEDGE_SCOPE],
     "memory": [D.MEMORY_POLICY],
+    "kwargs": [],
 }
 
 ROLE_DIMENSIONS: Dict[str, List[Dimension]] = {
@@ -81,6 +82,7 @@ _FIELD_WORDS = {
     "reasoning": "the reasoning settings",
     "autonomy": "an autonomy setting",
     "guardrails": "the guardrails",
+    "kwargs": "settings passed via **kwargs",
 }
 
 

@@ -21,7 +21,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from ctxwitch.extract.ast_utils import SymbolResolver
+from ctxwitch.extract.ast_utils import SymbolResolver, short_source
 from ctxwitch.extract.base import BehavioralSnapshot, ToolSpec, get_adapters
 
 _MARKDOWN_EXTS = (".md", ".markdown", ".mdx", ".txt")
@@ -601,6 +601,7 @@ def extract_snapshots(
         # Not valid Python (partial file, template, non-code) — never crash a scan.
         return []
     resolver = SymbolResolver(tree, source_file=source_file)
+    _expand_star_kwargs(tree, resolver)
     adapters = get_adapters(framework)
 
     # Map each Call node to the variable it is assigned to (for naming).
@@ -619,6 +620,10 @@ def extract_snapshots(
                 if adapter.matches(node, resolver):
                     snap = adapter.extract(node, assigned.get(key), resolver)
                     if snap is not None:
+                        for kw in node.keywords:
+                            if kw.arg is None:  # **settings we couldn't expand
+                                snap.mark_dynamic("kwargs", resolver.fingerprint([kw.value]),
+                                                  short_source(kw.value, 60))
                         found.append((key, snap))
                         seen.add(key)
                         break  # first adapter to claim the call wins
@@ -638,6 +643,37 @@ def extract_snapshots(
 
     snapshots.sort(key=lambda s: s.source_line)
     return snapshots
+
+
+def _expand_star_kwargs(tree: ast.Module, resolver: SymbolResolver) -> None:
+    """Inline `f(**PARAMS)` when PARAMS is a dict literal (or `**{...}`).
+
+    `client.chat.completions.create(**PARAMS, messages=m)` with
+    `PARAMS = {"model": ..., "temperature": ...}` is common; without this
+    the adapters see no model or temperature at all. Explicit keywords win
+    over expanded ones, as in Python.
+    """
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not any(k.arg is None for k in node.keywords):
+            continue
+        explicit = {k.arg for k in node.keywords if k.arg}
+        new_keywords: List[ast.keyword] = []
+        for kw in node.keywords:
+            mapping = kw.value
+            if kw.arg is None and isinstance(mapping, ast.Name):
+                bound = resolver.binding(mapping)
+                if isinstance(bound, ast.Dict):
+                    resolver.used_names.add(mapping.id)
+                    mapping = bound
+            if kw.arg is None and isinstance(mapping, ast.Dict) and all(
+                isinstance(k, ast.Constant) and isinstance(k.value, str) for k in mapping.keys
+            ):
+                for k, v in zip(mapping.keys, mapping.values):
+                    if k.value not in explicit:
+                        new_keywords.append(ast.keyword(arg=k.value, value=v))
+                continue
+            new_keywords.append(kw)
+        node.keywords = new_keywords
 
 
 def _primary(snaps: List[BehavioralSnapshot]) -> Optional[BehavioralSnapshot]:
