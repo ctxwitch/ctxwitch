@@ -129,10 +129,13 @@ def resolve_framework(call: ast.Call, resolver: SymbolResolver) -> Optional[str]
 
 
 def tail(call: ast.Call) -> str:
-    if isinstance(call.func, ast.Name):
-        return call.func.id
-    if isinstance(call.func, ast.Attribute):
-        return call.func.attr
+    func = call.func
+    if isinstance(func, ast.Subscript):  # Agent[Ctx](...)
+        func = func.value
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute):
+        return func.attr
     return ""
 
 
@@ -141,7 +144,7 @@ def any_tail(call: ast.Call, names: Iterable[str]) -> bool:
 
 
 def _head(node: ast.AST) -> Optional[str]:
-    while isinstance(node, ast.Attribute):
+    while isinstance(node, (ast.Attribute, ast.Subscript)):
         node = node.value
     if isinstance(node, ast.Call):
         return _head(node.func)

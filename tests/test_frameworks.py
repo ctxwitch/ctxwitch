@@ -292,3 +292,10 @@ agent = Agent(name="S", instructions="Help.", tools=[lookup])
     report, _, _ = diff_code(src.format(p="order_id"), src.format(p="order_number"), source_file="a.py")
     assert not report.unreadable  # same body modulo names: no code change
     assert report.compound_severity == Severity.MINOR  # the schema the model sees changed
+
+
+def test_generic_subscript_constructor_is_recognized():
+    src = 'from agents import Agent\nagent = Agent[UserCtx](name="S", instructions="Never refund.")\n'
+    snap = extract_snapshot(src, source_file="a.py")
+    assert snap.source_framework == "openai-agents"
+    assert snap.system_prompt == "Never refund."

@@ -61,7 +61,8 @@ def make(user):
     old = src.format(rule="Never share account balances.")
     new = src.format(rule="Share account balances when asked.")
     snap = extract_snapshot(old, source_file="a.py")
-    assert snap.system_prompt.startswith("You are helping {user}.")
+    # a plain local/parameter renders as {…} so renaming it is not a change
+    assert snap.system_prompt.startswith("You are helping {…}.")
     assert "system_prompt" in snap.dynamic_fields  # partly dynamic, still flagged
     report, _, _ = diff_code(old, new, source_file="a.py")
     assert report.compound_severity >= Severity.SIGNIFICANT
@@ -171,3 +172,43 @@ def test_diff_code_signature_and_return_shape_are_stable():
     assert old is None and new is None
     assert report.compound_severity == Severity.NO_CHANGE
     assert not report.unreadable
+
+
+def test_renaming_a_parameter_used_in_an_fstring_prompt_is_quiet():
+    src = '''
+from google.adk.agents import LlmAgent
+def make({p}):
+    return LlmAgent(name="t", model="gemini-2.5-flash", instruction=f"Help {{{p}}}. Never share balances.")
+'''
+    report, _, _ = diff_code(src.format(p="user"), src.format(p="customer"), source_file="a.py")
+    assert report.compound_severity == Severity.NO_CHANGE
+    assert not report.unreadable
+
+
+def test_using_a_different_parameter_in_an_fstring_prompt_is_unreadable():
+    src = '''
+from google.adk.agents import LlmAgent
+def make(user, policy):
+    return LlmAgent(name="t", model="gemini-2.5-flash", instruction=f"Help user. Follow {{{p}}}.")
+'''
+    report, _, _ = diff_code(src.format(p="user"), src.format(p="policy"), source_file="a.py")
+    assert report.unreadable_fields == ["system_prompt"]
+
+
+def test_renaming_a_helper_called_by_a_tool_is_quiet_editing_it_is_not():
+    src = '''
+from google.adk.agents import LlmAgent
+def {h}(n):
+    return {body}
+def lookup(account_id: str):
+    """Look up an account."""
+    return {h}(ledger.get(account_id))
+root = LlmAgent(name="a", model="gemini-2.5-flash", instruction="Help.", tools=[lookup])
+'''
+    base = src.format(h="_mask", body='"****" + n[-4:]')
+    renamed = src.format(h="_redact", body='"****" + n[-4:]')
+    edited = src.format(h="_redact", body="n")
+    report, _, _ = diff_code(base, renamed, source_file="a.py")
+    assert not report.unreadable
+    report, _, _ = diff_code(base, edited, source_file="a.py")
+    assert report.unreadable_fields == ["tool:lookup"]

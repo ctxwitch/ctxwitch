@@ -73,6 +73,7 @@ class SymbolResolver:
         self.used_names: Set[str] = set()      # constants read by some adapter
         self.consumed: Set[Tuple[int, int]] = set()  # calls folded into another snapshot
         self._fn_fp_cache: Dict[str, str] = {}
+        self._enclosing: Optional[Dict[int, ast.AST]] = None
         self._index(module)
 
     def _index(self, module: ast.Module) -> None:
@@ -106,6 +107,44 @@ class SymbolResolver:
                     if alias.name == "*":
                         continue
                     self.imports.setdefault(alias.asname or alias.name, f"{mod}.{alias.name}")
+
+    # ── scopes ──────────────────────────────────────────────────────────
+
+    def enclosing_function(self, node: ast.AST) -> Optional[ast.AST]:
+        """Innermost function definition containing `node` (None at module level)."""
+        if self._enclosing is None:
+            self._enclosing = {}
+
+            def visit(n: ast.AST, fn: Optional[ast.AST]) -> None:
+                for child in ast.iter_child_nodes(n):
+                    inner = child if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef,
+                                                        ast.Lambda)) else fn
+                    if fn is not None:
+                        self._enclosing[id(child)] = fn
+                    visit(child, inner)
+
+            visit(self.module, None)
+        return self._enclosing.get(id(node))
+
+    def local_index(self, node: ast.AST) -> Optional[int]:
+        """Position of a NAME among its enclosing function's locals/parameters.
+
+        Lets fingerprints and placeholders identify a local by *slot* instead
+        of spelling, so renaming a parameter is not a change.
+        """
+        if not isinstance(node, ast.Name):
+            return None
+        fn = self.enclosing_function(node)
+        if fn is None or isinstance(fn, ast.Lambda):
+            return None
+        names = _ordered_locals(fn)
+        return names.index(node.id) if node.id in names else None
+
+    def placeholder(self, node: ast.AST) -> str:
+        """`{expr}` text for a runtime part; `{…}` for a plain local name."""
+        if self.local_index(node) is not None:
+            return "{…}"
+        return "{" + _unparse(node) + "}"
 
     # ── names / imports ─────────────────────────────────────────────────
 
@@ -271,7 +310,7 @@ class SymbolResolver:
                 elif isinstance(value, ast.FormattedValue):
                     # Interpolations are runtime values: keep them as
                     # placeholders (their identity goes into the fingerprint).
-                    text.append("{" + _unparse(value.value) + "}")
+                    text.append(self.placeholder(value.value))
                     dyn.append(value.value)
                     static = False
             joined = "".join(text)
@@ -289,7 +328,7 @@ class SymbolResolver:
                     parts.append(side.text)
                     dyn.extend(side.dynamic)
                 else:
-                    parts.append("{" + _unparse(sub) + "}")
+                    parts.append(self.placeholder(sub))
                     dyn.append(sub)
             return Template("".join(parts), True, left.static and right.static, dyn)
 
@@ -392,15 +431,24 @@ class SymbolResolver:
         from — so `build_prompt()` with a changed `build_prompt` body counts
         as changed even though the call site is identical.
         """
+        import copy
+
         parts: List[str] = []
         for node in nodes:
-            parts.append(_dump(node))
+            fn = self.enclosing_function(node)
+            local_names = _ordered_locals(fn) if fn is not None and not isinstance(fn, ast.Lambda) else []
+            norm = _Normalizer(local_names).visit(copy.deepcopy(node))
+            parts.append(_dump(norm))
             refs: Set[str] = set()
             for sub in ast.walk(node):
                 if isinstance(sub, ast.Name):
                     refs.add(sub.id)
             for ref in sorted(refs):
-                if ref in self.functions:
+                if ref in local_names:
+                    if ref in self.constants:
+                        slot = local_names.index(ref)
+                        parts.append(f"local:{slot}={_dump(self.constants[ref])}")
+                elif ref in self.functions:
                     parts.append(f"fn:{ref}={self.function_fingerprint(ref)}")
                 elif ref in self.imports:
                     parts.append(f"import:{ref}={self.imports[ref]}")
@@ -424,17 +472,17 @@ class SymbolResolver:
             return ""
         seen = set(_seen or ())
         seen.add(name)
-        body = _normalized_body(fn)
-        parts = [body]
-        if len(seen) <= 3:
-            callees: Set[str] = set()
-            for sub in ast.walk(fn):
-                if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name):
-                    callees.add(sub.func.id)
-            for callee in sorted(callees):
-                if callee in self.functions and callee not in seen:
-                    parts.append(f"{callee}:{self.function_fingerprint(callee, seen)}")
-        fp = _hash("\n".join(parts))
+        # Same-module functions this one references are identified by their
+        # own (content) fingerprint, not their name: renaming a helper is not
+        # a change, editing it is.
+        alias: Dict[str, str] = {}
+        for sub in ast.walk(fn):
+            if isinstance(sub, ast.Name) and sub.id in self.functions and sub.id != name:
+                if sub.id in seen or len(seen) > 4:
+                    alias[sub.id] = "fn_rec"
+                else:
+                    alias[sub.id] = "fn_" + self.function_fingerprint(sub.id, seen)
+        fp = _hash(_normalized_body(fn, alias))
         if _seen is None:
             self._fn_fp_cache[name] = fp
         return fp
@@ -533,6 +581,9 @@ def _dotted_name(node: ast.AST) -> Optional[str]:
     if isinstance(node, ast.Call):
         # chained call: client.beta.chat.completions.parse(...).x -> keep tail
         return _dotted_name(node.func)
+    if isinstance(node, ast.Subscript):
+        # generic constructor: Agent[UserContext](...) -> "Agent"
+        return _dotted_name(node.value)
     return None
 
 
@@ -611,8 +662,9 @@ def _is_context_param(arg: ast.arg) -> bool:
 class _Normalizer(ast.NodeTransformer):
     """Drop docstrings/logging and rename locals to positional placeholders."""
 
-    def __init__(self, local_names: List[str]):
-        self.mapping = {n: f"_v{i}" for i, n in enumerate(local_names)}
+    def __init__(self, local_names: List[str], alias: Optional[Dict[str, str]] = None):
+        self.mapping = dict(alias or {})
+        self.mapping.update({n: f"_v{i}" for i, n in enumerate(local_names)})
 
     def visit_Name(self, node: ast.Name) -> ast.AST:
         if node.id in self.mapping:
@@ -649,28 +701,33 @@ class _Normalizer(ast.NodeTransformer):
         return node
 
 
-def _normalized_body(fn: ast.AST) -> str:
-    import copy
-
-    fn = copy.deepcopy(fn)
+def _ordered_locals(fn: ast.AST) -> List[str]:
+    """Parameters then assigned names of a function, in first-seen order."""
     args = fn.args  # type: ignore[attr-defined]
-    local_names: List[str] = []
+    names: List[str] = []
     for arg in list(args.posonlyargs) + list(args.args) + list(args.kwonlyargs):
-        local_names.append(arg.arg)
+        names.append(arg.arg)
     if args.vararg:
-        local_names.append(args.vararg.arg)
+        names.append(args.vararg.arg)
     if args.kwarg:
-        local_names.append(args.kwarg.arg)
+        names.append(args.kwarg.arg)
     declared_global: Set[str] = set()
     for sub in ast.walk(fn):
         if isinstance(sub, (ast.Global, ast.Nonlocal)):
             declared_global.update(sub.names)
     for sub in ast.walk(fn):
         if isinstance(sub, ast.Name) and isinstance(sub.ctx, ast.Store):
-            if sub.id not in local_names and sub.id not in declared_global:
-                local_names.append(sub.id)
-        elif isinstance(sub, ast.arg) and sub.arg not in local_names:
-            local_names.append(sub.arg)
-    norm = _Normalizer(local_names)
+            if sub.id not in names and sub.id not in declared_global:
+                names.append(sub.id)
+        elif isinstance(sub, ast.arg) and sub.arg not in names:
+            names.append(sub.arg)
+    return names
+
+
+def _normalized_body(fn: ast.AST, alias: Optional[Dict[str, str]] = None) -> str:
+    import copy
+
+    fn = copy.deepcopy(fn)
+    norm = _Normalizer(_ordered_locals(fn), alias)
     body = norm._clean_body(fn.body)  # type: ignore[attr-defined]
     return "\n".join(_dump(stmt) for stmt in body)
