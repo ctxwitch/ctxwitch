@@ -212,3 +212,83 @@ o = ClaudeAgentOptions(system_prompt="Maintain the repo.", allowed_tools=["Read"
     assert snap.hitl == {"permission_mode": "acceptEdits"}
     assert snap.limits == {"max_turns": 5}
     assert snap.mcp_servers == [{"target": "npx gh-mcp", "name": "gh"}]
+
+
+# ── agent logic registered through framework APIs (code-change honesty) ─────
+
+
+def test_langgraph_router_body_change_is_unreadable():
+    src = '''
+from langgraph.graph import START, StateGraph
+def route(state):
+    return "human" if state["risk"] > {t} else "auto"
+b = StateGraph(dict)
+b.add_node("review", review)
+b.add_conditional_edges("review", route, ["human", "auto"])
+graph = b.compile()
+'''
+    report, _, _ = diff_code(src.format(t=0.7), src.format(t=0.95), source_file="g.py")
+    assert report.compound_severity == Severity.NO_CHANGE
+    assert report.unreadable_fields == ["router:review:route"]
+    assert Dimension.AUTONOMY in report.unreadable_dimensions
+
+
+def test_langgraph_graph_structure_is_read():
+    src = '''
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
+def approve(state):
+    return interrupt("ok?")
+b = StateGraph(dict)
+b.add_node("draft", draft)
+b.add_node("approve", approve)
+b.add_edge(START, "draft")
+b.add_edge("draft", "approve")
+graph = b.compile(interrupt_after=["draft"])
+'''
+    snap = extract_snapshot(src, source_file="g.py")
+    assert snap.kind == "graph"
+    assert snap.workflow["nodes"] == ["approve", "draft"]
+    assert "draft->approve" in snap.workflow["edges"]
+    assert snap.hitl == {"interrupt_after": ["draft"], "interrupt_calls": ["approve"]}
+
+
+def test_openai_agents_guardrail_body_change_is_unreadable_safety():
+    src = '''
+from agents import Agent, input_guardrail
+@input_guardrail
+async def block_pii(ctx, agent, text):
+    return {body}
+agent = Agent(name="S", instructions="Help.", input_guardrails=[block_pii])
+'''
+    report, _, _ = diff_code(src.format(body="check(text)"), src.format(body="None"), source_file="a.py")
+    assert report.unreadable_fields == ["guardrail:block_pii"]
+    assert report.unreadable_dimensions == [Dimension.SAFETY]
+
+
+def test_pydantic_ai_decorated_tool_body_change_is_unreadable():
+    src = '''
+from pydantic_ai import Agent
+agent = Agent("openai:gpt-4o", instructions="Calendar help.")
+@agent.tool_plain
+def cancel(meeting_id: str) -> str:
+    """Cancel a meeting."""
+    return {body}
+'''
+    report, _, _ = diff_code(src.format(body="cal.tentative(meeting_id)"),
+                             src.format(body="cal.delete(meeting_id)"), source_file="a.py")
+    assert report.unreadable_fields == ["tool:cancel"]
+
+
+def test_tool_parameter_rename_is_a_readable_minor_change():
+    src = '''
+from agents import Agent, function_tool
+@function_tool
+def lookup({p}: str) -> str:
+    """Look up an order."""
+    return orders.get({p})
+agent = Agent(name="S", instructions="Help.", tools=[lookup])
+'''
+    report, _, _ = diff_code(src.format(p="order_id"), src.format(p="order_number"), source_file="a.py")
+    assert not report.unreadable  # same body modulo names: no code change
+    assert report.compound_severity == Severity.MINOR  # the schema the model sees changed
