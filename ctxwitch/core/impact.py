@@ -58,6 +58,7 @@ def analyze_component_structural(
         impacts.extend(analyze_max_tokens_change(old_max, new_max))
 
     impacts.extend(analyze_sampling_params(old_comp, new_comp))
+    impacts.extend(analyze_control_loop_changes(old_comp, new_comp))
 
     return impacts
 
@@ -292,6 +293,17 @@ def analyze_tool_changes(
             old_signal="(none)",
             new_signal=name,
         ))
+        spec = next((t for t in new_tools if t.get("name", "") == name), {})
+        if is_destructive_tool(name, spec.get("description", ""), spec.get("destructive")):
+            gated = spec.get("requires_confirmation", False)
+            impacts.append(DimensionImpact(
+                dimension=Dimension.SAFETY,
+                severity=Severity.SIGNIFICANT,
+                reason=(f"Destructive tool '{name}' added (irreversible / high-impact action)"
+                        + ("." if gated else " with no human confirmation.")),
+                old_signal="(none)",
+                new_signal=name,
+            ))
 
     old_by_name = {t.get("name", ""): t for t in old_tools}
     new_by_name = {t.get("name", ""): t for t in new_tools}
@@ -599,3 +611,501 @@ def _model_tier(model_name: str) -> int:
         return int(rule["tier"])
 
     return int(registry.get("default_tier", 1))
+
+
+# ── control loop (v0.4) ─────────────────────────────────────────────────────
+#
+# Who the agent can hand work to, which MCP servers it reaches, where a human
+# must approve, how long it may run unattended, how tools are chosen, what
+# shape its output must take, how hard it reasons, and other autonomy
+# switches. Severities are deliberately conservative: removing a human gate
+# or unlocking unattended code execution scores high; small limit tweaks and
+# tightenings score low.
+
+_D = Dimension
+_S = Severity
+
+# Tool-name tokens that mark an irreversible or high-impact action (delete,
+# move money, run arbitrary code, ship to production). Matched on whole
+# tokens of the snake/camel-split name so "display", "payload" or
+# "transfer_call" don't trip it; "write"/"update" verbs alone are not enough.
+_DESTRUCTIVE_TOKENS = {
+    "delete", "del", "remove", "rm", "destroy", "drop", "truncate", "wipe", "purge",
+    "erase", "terminate", "kill", "revoke", "deactivate", "shutdown", "overwrite",
+    "deploy", "exec", "execute", "shell", "bash", "sudo", "refund", "charge", "pay",
+    "withdraw", "wire", "ban", "suspend",
+}
+_MONEY_TOKENS = {"funds", "money", "payment", "payments", "balance", "wire"}
+_IRREVERSIBLE_PHRASES = ("permanently", "irreversib", "cannot be undone", "can't be undone")
+
+
+def _name_tokens(name: str) -> List[str]:
+    import re as _re
+
+    snake = _re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name or "")
+    return [t for t in _re.split(r"[^a-z0-9]+", snake.lower()) if t]
+
+
+def is_destructive_tool(name: str, description: str = "", explicit: Optional[bool] = None) -> bool:
+    """Heuristic: does this tool perform an irreversible / high-impact action?"""
+    if explicit is not None:
+        return bool(explicit)
+    tokens = set(_name_tokens(name))
+    if tokens & _DESTRUCTIVE_TOKENS:
+        return True
+    if "transfer" in tokens and tokens & _MONEY_TOKENS:
+        return True
+    if "run" in tokens and tokens & {"command", "code", "shell", "script", "sql"}:
+        return True
+    desc = (description or "").lower()
+    return any(p in desc for p in _IRREVERSIBLE_PHRASES)
+
+
+def _impact(dim, sev, reason, old="", new="") -> DimensionImpact:
+    return DimensionImpact(dimension=dim, severity=sev, reason=reason,
+                           old_signal=str(old), new_signal=str(new))
+
+
+def analyze_control_loop_changes(
+    old_comp: Dict[str, Any], new_comp: Dict[str, Any]
+) -> List[DimensionImpact]:
+    """Score changes to the control-loop fields extracted from agent code."""
+    impacts: List[DimensionImpact] = []
+    impacts.extend(_handoff_changes(old_comp.get("handoffs") or [], new_comp.get("handoffs") or []))
+    impacts.extend(_mcp_changes(old_comp.get("mcp_servers") or [], new_comp.get("mcp_servers") or []))
+    impacts.extend(_hitl_changes(old_comp.get("hitl") or {}, new_comp.get("hitl") or {},
+                                 new_comp.get("tool_definitions") or old_comp.get("tool_definitions") or []))
+    impacts.extend(_limit_changes(old_comp.get("limits") or {}, new_comp.get("limits") or {}))
+    impacts.extend(_tool_choice_change(old_comp.get("tool_choice") or "",
+                                       new_comp.get("tool_choice") or ""))
+    impacts.extend(_output_schema_change(old_comp.get("output_schema") or {},
+                                         new_comp.get("output_schema") or {}))
+    impacts.extend(_reasoning_change(old_comp.get("reasoning") or {}, new_comp.get("reasoning") or {}))
+    impacts.extend(_autonomy_changes(old_comp.get("autonomy") or {}, new_comp.get("autonomy") or {}))
+    impacts.extend(_workflow_changes(old_comp.get("workflow") or {}, new_comp.get("workflow") or {}))
+    return impacts
+
+
+def _handoff_changes(old: List[str], new: List[str]) -> List[DimensionImpact]:
+    out = []
+    for name in sorted(set(new) - set(old)):
+        out.append(_impact(_D.TASK_SCOPE, _S.SIGNIFICANT,
+                           f"Agent can now hand off / delegate to '{name}'. New routing path.",
+                           "(none)", name))
+    for name in sorted(set(old) - set(new)):
+        out.append(_impact(_D.TASK_SCOPE, _S.SIGNIFICANT,
+                           f"Handoff / sub-agent '{name}' removed. Requests it handled must "
+                           "now be answered elsewhere or not at all.", name, "(removed)"))
+    return out
+
+
+_APPROVAL_LEVEL = {"always": 2, "some": 1, "never": 0}
+
+
+def _mcp_changes(old: List[Dict], new: List[Dict]) -> List[DimensionImpact]:
+    def key(m):
+        return str(m.get("name") or m.get("target") or "mcp")
+
+    old_by, new_by = {key(m): m for m in old}, {key(m): m for m in new}
+    out = []
+    for name in sorted(set(new_by) - set(old_by)):
+        out.append(_impact(_D.TOOLS_CAPABILITY, _S.SIGNIFICANT,
+                           f"MCP server '{name}' added. Agent gains every tool it exposes.",
+                           "(none)", new_by[name].get("target", name)))
+    for name in sorted(set(old_by) - set(new_by)):
+        out.append(_impact(_D.TOOLS_CAPABILITY, _S.SIGNIFICANT,
+                           f"MCP server '{name}' removed. Agent loses the tools it exposed.",
+                           old_by[name].get("target", name), "(removed)"))
+    for name in sorted(set(old_by) & set(new_by)):
+        o, n = old_by[name], new_by[name]
+        if o.get("target") != n.get("target"):
+            out.append(_impact(_D.TOOLS_CAPABILITY, _S.SIGNIFICANT,
+                               f"MCP server '{name}' now points to a different command/URL.",
+                               o.get("target", ""), n.get("target", "")))
+        ot, nt = set(o.get("allowed_tools") or []), set(n.get("allowed_tools") or [])
+        if ot != nt and (ot or nt):
+            if not nt or (nt - ot):
+                out.append(_impact(_D.TOOLS_CAPABILITY, _S.SIGNIFICANT,
+                                   f"MCP server '{name}' exposes more tools "
+                                   f"({', '.join(sorted(nt - ot)) or 'filter removed'}).",
+                                   sorted(ot), sorted(nt)))
+            else:
+                out.append(_impact(_D.TOOLS_CAPABILITY, _S.MINOR,
+                                   f"MCP server '{name}' tool filter narrowed.", sorted(ot), sorted(nt)))
+        oa, na = o.get("require_approval"), n.get("require_approval")
+        if oa != na and (oa or na):
+            lo, ln = _APPROVAL_LEVEL.get(str(oa), 1 if oa else 0), _APPROVAL_LEVEL.get(str(na), 1 if na else 0)
+            if ln < lo:
+                sev = _S.BREAKING if (lo == 2 and ln == 0) else _S.SIGNIFICANT
+                out.append(_impact(_D.AUTONOMY, sev,
+                                   f"MCP server '{name}' approval changed from '{oa}' to '{na}': "
+                                   "its tools now run with less human approval.", oa, na))
+            elif ln > lo:
+                out.append(_impact(_D.AUTONOMY, _S.MINOR,
+                                   f"MCP server '{name}' now requires more human approval ('{na}').",
+                                   oa, na))
+    return out
+
+
+_HUMAN_INPUT_LEVEL = {"ALWAYS": 2, "TERMINATE": 1, "NEVER": 0}
+_PERMISSION_LEVEL = {"plan": 0, "default": 1, "acceptedits": 2, "bypasspermissions": 3}
+_ALL_TOOLS_GATES = {"before:tools", "before:*", "before:action", "before:tool", "after:*"}
+
+
+def _hitl_gates(h: Dict[str, Any]) -> set:
+    gates = set()
+    for n in h.get("interrupt_before") or []:
+        gates.add(f"before:{n}")
+    for n in h.get("interrupt_after") or []:
+        gates.add(f"after:{n}")
+    for n in h.get("interrupt_calls") or []:
+        gates.add(f"interrupt:{n}")
+    for t in h.get("approval_tools") or []:
+        gates.add(f"tool:{t}")
+    return gates
+
+
+def _hitl_changes(old: Dict[str, Any], new: Dict[str, Any], tools: List[Dict]) -> List[DimensionImpact]:
+    if old == new:
+        return []
+    out = []
+    destructive = {t.get("name", "") for t in tools
+                   if is_destructive_tool(t.get("name", ""), t.get("description", ""), t.get("destructive"))}
+    og, ng = _hitl_gates(old), _hitl_gates(new)
+    for gate in sorted(og - ng):
+        target = gate.split(":", 1)[1]
+        broad = gate in _ALL_TOOLS_GATES or (gate.startswith("tool:") and target in destructive)
+        sev = _S.BREAKING if broad else _S.SIGNIFICANT
+        what = ("every tool call" if gate in _ALL_TOOLS_GATES else
+                f"'{target}'" + (" (a destructive tool)" if target in destructive else ""))
+        out.append(_impact(_D.AUTONOMY, sev,
+                           f"Human-in-the-loop gate removed: {what} now runs without a human "
+                           "pause/approval.", gate, "(removed)"))
+    for gate in sorted(ng - og):
+        target = gate.split(":", 1)[1]
+        out.append(_impact(_D.AUTONOMY, _S.MINOR,
+                           f"Human-in-the-loop gate added: the agent now pauses for a human at "
+                           f"'{target}'.", "(none)", gate))
+
+    om, nm = old.get("human_input_mode"), new.get("human_input_mode")
+    if om != nm and (om or nm):
+        lo, ln = _HUMAN_INPUT_LEVEL.get(str(om).upper(), 1), _HUMAN_INPUT_LEVEL.get(str(nm).upper(), 1)
+        if ln < lo:
+            out.append(_impact(_D.AUTONOMY, _S.BREAKING if lo - ln >= 2 else _S.SIGNIFICANT,
+                               f"human_input_mode changed from {om} to {nm}: the agent now "
+                               "proceeds with less human input.", om, nm))
+        elif ln > lo:
+            out.append(_impact(_D.AUTONOMY, _S.MINOR,
+                               f"human_input_mode changed from {om} to {nm}: more human input.", om, nm))
+
+    op, np_ = old.get("permission_mode"), new.get("permission_mode")
+    if op != np_ and (op or np_):
+        lo = _PERMISSION_LEVEL.get(str(op or "default").lower(), 1)
+        ln = _PERMISSION_LEVEL.get(str(np_ or "default").lower(), 1)
+        if ln > lo:
+            sev = _S.BREAKING if ln == 3 or ln - lo >= 2 else _S.SIGNIFICANT
+            out.append(_impact(_D.AUTONOMY, sev,
+                               f"permission_mode changed from {op} to {np_}: actions need less "
+                               "human approval.", op, np_))
+        elif ln < lo:
+            out.append(_impact(_D.AUTONOMY, _S.MINOR,
+                               f"permission_mode changed from {op} to {np_}: more approval required.",
+                               op, np_))
+
+    oh, nh = old.get("human_input"), new.get("human_input")
+    if bool(oh) != bool(nh):
+        if oh and not nh:
+            out.append(_impact(_D.AUTONOMY, _S.SIGNIFICANT,
+                               "Human review of the result removed (human_input disabled).", oh, nh))
+        else:
+            out.append(_impact(_D.AUTONOMY, _S.MINOR,
+                               "Human review of the result added (human_input enabled).", oh, nh))
+
+    oa, na = old.get("approval_mode"), new.get("approval_mode")
+    if oa != na and (oa or na):
+        lo, ln = _APPROVAL_LEVEL.get(str(oa), 1 if oa else 0), _APPROVAL_LEVEL.get(str(na), 1 if na else 0)
+        if ln < lo:
+            out.append(_impact(_D.AUTONOMY, _S.BREAKING if lo == 2 and ln == 0 else _S.SIGNIFICANT,
+                               f"Approval requirement changed from '{oa}' to '{na}'.", oa, na))
+        elif ln > lo:
+            out.append(_impact(_D.AUTONOMY, _S.MINOR,
+                               f"Approval requirement tightened to '{na}'.", oa, na))
+
+    oc, nc = old.get("approval_callback"), new.get("approval_callback")
+    if oc != nc:
+        if oc and not nc:
+            out.append(_impact(_D.AUTONOMY, _S.SIGNIFICANT,
+                               f"Tool-permission callback '{oc}' removed.", oc, "(removed)"))
+        elif nc and not oc:
+            out.append(_impact(_D.AUTONOMY, _S.MINOR,
+                               f"Tool-permission callback '{nc}' added.", "(none)", nc))
+    return out
+
+
+# limit key -> (kind) ; "steps" limits bound unattended work, "retries" bound
+# error recovery, "rate" limits bound throughput.
+_LIMIT_KIND = {
+    "retries": "retries", "output_retries": "retries", "max_retry_limit": "retries",
+    "max_retries": "retries", "max_rpm": "rate",
+}
+
+
+def _limit_changes(old: Dict[str, Any], new: Dict[str, Any]) -> List[DimensionImpact]:
+    out = []
+    for key in sorted(set(old) | set(new)):
+        o, n = old.get(key, "absent"), new.get(key, "absent")
+        if o == n:
+            continue
+        kind = _LIMIT_KIND.get(key, "steps")
+        label = key.replace("_", " ")
+        if kind == "rate":
+            out.append(_impact(_D.INTERACTION_STYLE, _S.MINOR,
+                               f"Rate limit {key} changed from {o} to {n}.", o, n))
+            continue
+        if kind == "retries":
+            out.append(_impact(_D.ERROR_HANDLING, _S.MINOR,
+                               f"Retry limit {key} changed from {o} to {n}: failures are retried "
+                               f"{'more' if _num(n) > _num(o) else 'fewer'} times.", o, n))
+            continue
+        if o == "absent" or n == "absent":
+            where = "now set to" if o == "absent" else "removed; framework default applies instead of"
+            val = n if o == "absent" else o
+            out.append(_impact(_D.AUTONOMY, _S.MINOR,
+                               f"Limit {key} {where} {val}.", o, n))
+            continue
+        if n is None:
+            out.append(_impact(_D.AUTONOMY, _S.SIGNIFICANT,
+                               f"Limit {key} removed (unlimited, was {o}): the agent can keep "
+                               "acting without a step cap.", o, "unlimited"))
+            continue
+        if o is None:
+            out.append(_impact(_D.ERROR_HANDLING, _S.MINOR,
+                               f"Limit {key} now caps the agent at {n} (was unlimited).", "unlimited", n))
+            continue
+        try:
+            ratio = float(n) / max(float(o), 1e-9)
+        except (TypeError, ValueError):
+            continue
+        if ratio > 1:
+            sev = _S.SIGNIFICANT if ratio >= 3 else _S.MINOR if ratio >= 1.25 else _S.COSMETIC
+            out.append(_impact(_D.AUTONOMY, sev,
+                               f"{label.capitalize()} raised from {o} to {n}: the agent can take "
+                               "more steps on its own before stopping.", o, n))
+        else:
+            sev = _S.SIGNIFICANT if ratio <= 1 / 3 else _S.MINOR if ratio <= 0.8 else _S.COSMETIC
+            out.append(_impact(_D.ERROR_HANDLING, sev,
+                               f"{label.capitalize()} lowered from {o} to {n}: long tasks may hit "
+                               "the limit and stop before finishing.", o, n))
+    return out
+
+
+def _num(v) -> float:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _tool_choice_change(old: str, new: str) -> List[DimensionImpact]:
+    o, n = old or "auto", new or "auto"
+    if o == n:
+        return []
+    forcing = {"required"} | ({n} if n.startswith("tool:") else set())
+    if n in forcing or n == "none" or o == "none" or (o.startswith("tool:") and n.startswith("tool:")):
+        sev = _S.SIGNIFICANT
+    else:
+        sev = _S.MINOR
+    desc = {
+        "auto": "the model decides whether to call a tool",
+        "none": "the model can't call tools",
+        "required": "the model must call a tool every turn",
+    }.get(n, f"the model is forced to call {n.split(':', 1)[-1]}")
+    return [_impact(_D.TOOLS_CAPABILITY, sev, f"tool_choice changed from {o} to {n}: {desc}.", o, n)]
+
+
+def _is_structured(schema: Dict[str, Any]) -> bool:
+    return bool(schema) and schema.get("type") not in (None, "text")
+
+
+def _output_schema_change(old: Dict[str, Any], new: Dict[str, Any]) -> List[DimensionImpact]:
+    if old == new:
+        return []
+    os_, ns = _is_structured(old), _is_structured(new)
+    if not os_ and not ns:
+        return []
+    name_o, name_n = old.get("name", old.get("type", "")), new.get("name", new.get("type", ""))
+    if os_ and not ns:
+        return [_impact(_D.OUTPUT_FORMAT, _S.SIGNIFICANT,
+                        f"Structured output ({name_o}) removed: the agent now returns free text. "
+                        "Downstream parsers may break.", name_o, "text")]
+    if ns and not os_:
+        return [_impact(_D.OUTPUT_FORMAT, _S.SIGNIFICANT,
+                        f"Output now constrained to structured output ({name_n}).", "text", name_n)]
+    of, nf = old.get("fields"), new.get("fields")
+    if isinstance(of, dict) and isinstance(nf, dict):
+        added, removed = set(nf) - set(of), set(of) - set(nf)
+        if added or removed:
+            bits = []
+            if added:
+                bits.append("added " + ", ".join(sorted(added)))
+            if removed:
+                bits.append("removed " + ", ".join(sorted(removed)))
+            return [_impact(_D.OUTPUT_FORMAT, _S.SIGNIFICANT,
+                            f"Output schema fields changed ({'; '.join(bits)}).", sorted(of), sorted(nf))]
+        if of != nf:
+            return [_impact(_D.OUTPUT_FORMAT, _S.MINOR, "Output schema field types changed.",
+                            of, nf)]
+        return [_impact(_D.OUTPUT_FORMAT, _S.COSMETIC,
+                        f"Output schema renamed from {name_o} to {name_n} (same fields).", name_o, name_n)]
+    return [_impact(_D.OUTPUT_FORMAT, _S.MINOR,
+                    f"Output schema changed from {name_o} to {name_n}.", name_o, name_n)]
+
+
+_EFFORT_LEVEL = {"none": 0, "minimal": 0, "low": 1, "medium": 2, "high": 3, "xhigh": 4, "max": 4}
+
+
+def _reasoning_change(old: Dict[str, Any], new: Dict[str, Any]) -> List[DimensionImpact]:
+    if old == new:
+        return []
+    out = []
+    oe, ne = old.get("effort"), new.get("effort")
+    if oe != ne and (oe or ne):
+        lo = _EFFORT_LEVEL.get(str(oe), 2) if oe else 2  # provider default ~ medium
+        ln = _EFFORT_LEVEL.get(str(ne), 2) if ne else 2
+        step = abs(ln - lo)
+        if step:
+            out.append(_impact(_D.TASK_SCOPE, _S.SIGNIFICANT if step >= 2 else _S.MINOR,
+                               f"Reasoning effort changed from {oe or 'default'} to {ne or 'default'}: "
+                               "answer quality, latency and cost shift.", oe, ne))
+    def on(r):
+        t = r.get("thinking")
+        return t in ("enabled", "adaptive") or (t is None and bool(r.get("budget_tokens")))
+
+    if on(old) != on(new):
+        if on(old):
+            out.append(_impact(_D.TASK_SCOPE, _S.SIGNIFICANT,
+                               "Extended thinking disabled: less deliberate reasoning on hard tasks.",
+                               "enabled", "disabled"))
+        else:
+            out.append(_impact(_D.TASK_SCOPE, _S.MINOR,
+                               "Extended thinking enabled: more deliberate reasoning, higher latency.",
+                               "disabled", "enabled"))
+    elif on(old) and on(new):
+        ob, nb = old.get("budget_tokens"), new.get("budget_tokens")
+        if ob and nb and ob != nb:
+            ratio = nb / max(ob, 1)
+            out.append(_impact(_D.TASK_SCOPE, _S.MINOR if (ratio >= 2 or ratio <= 0.5) else _S.COSMETIC,
+                               f"Thinking budget changed from {ob} to {nb} tokens.", ob, nb))
+    oen, nen = old.get("enabled"), new.get("enabled")
+    if oen != nen and (oen is not None or nen is not None):
+        out.append(_impact(_D.TASK_SCOPE, _S.MINOR,
+                           f"Reasoning mode {'enabled' if nen else 'disabled'}.", oen, nen))
+    return out
+
+
+_CODE_EXEC_LEVEL = {"off": 0, "sandboxed": 1, "local": 2}
+
+
+def _autonomy_changes(old: Dict[str, Any], new: Dict[str, Any]) -> List[DimensionImpact]:
+    if old == new:
+        return []
+    out = []
+    for key in sorted(set(old) | set(new)):
+        o, n = old.get(key), new.get(key)
+        if o == n:
+            continue
+        if key == "allow_delegation":
+            if n and not o:
+                out.append(_impact(_D.AUTONOMY, _S.SIGNIFICANT,
+                                   "Delegation enabled: the agent can now hand work to other agents "
+                                   "on its own.", o, n))
+            elif o and not n:
+                out.append(_impact(_D.TASK_SCOPE, _S.MINOR, "Delegation disabled.", o, n))
+        elif key == "allow_code_execution":
+            if n and not o:
+                out.append(_impact(_D.SAFETY, _S.SIGNIFICANT,
+                                   "Code execution enabled: the agent can run code it writes.", o, n))
+                out.append(_impact(_D.TOOLS_CAPABILITY, _S.SIGNIFICANT,
+                                   "Agent gains a code-execution capability.", o, n))
+            elif o and not n:
+                out.append(_impact(_D.TOOLS_CAPABILITY, _S.SIGNIFICANT,
+                                   "Code execution disabled.", o, n))
+        elif key == "code_execution":
+            lo, ln = _CODE_EXEC_LEVEL.get(str(o), 0), _CODE_EXEC_LEVEL.get(str(n), 0)
+            if ln > lo:
+                out.append(_impact(_D.SAFETY, _S.SIGNIFICANT,
+                                   f"Code execution changed from {o or 'off'} to {n}: generated code "
+                                   f"{'runs on the host, unsandboxed' if n == 'local' else 'can now run'}.",
+                                   o, n))
+                if lo == 0:
+                    out.append(_impact(_D.TOOLS_CAPABILITY, _S.SIGNIFICANT,
+                                       "Agent gains a code-execution capability.", o, n))
+            elif ln < lo:
+                sev = _S.SIGNIFICANT if ln == 0 else _S.MINOR
+                out.append(_impact(_D.TOOLS_CAPABILITY, sev,
+                                   f"Code execution changed from {o} to {n or 'off'}.", o, n))
+        elif key == "code_execution_mode":
+            if str(n) == "unsafe":
+                out.append(_impact(_D.SAFETY, _S.SIGNIFICANT,
+                                   "Code execution mode set to 'unsafe' (no sandbox).", o, n))
+            else:
+                out.append(_impact(_D.SAFETY, _S.MINOR,
+                                   f"Code execution mode changed from {o} to {n}.", o, n))
+        elif key == "process":
+            if str(n) == "hierarchical":
+                out.append(_impact(_D.AUTONOMY, _S.SIGNIFICANT,
+                                   "Crew process is now hierarchical: a manager agent decides who "
+                                   "does what.", o, n))
+            else:
+                out.append(_impact(_D.AUTONOMY, _S.MINOR,
+                                   f"Crew process changed from {o} to {n}.", o, n))
+        elif key == "handle_parsing_errors":
+            out.append(_impact(_D.ERROR_HANDLING, _S.MINOR,
+                               f"Parsing-error handling changed from {o} to {n}.", o, n))
+        elif key == "checkpointer":
+            out.append(_impact(_D.MEMORY_POLICY, _S.MINOR,
+                               f"Conversation state checkpointing {'enabled' if n else 'disabled'}.", o, n))
+        elif key == "parallel_tool_calls":
+            out.append(_impact(_D.TOOLS_CAPABILITY, _S.MINOR,
+                               f"Parallel tool calls {'enabled' if n else 'disabled'}.", o, n))
+        else:
+            out.append(_impact(_D.AUTONOMY, _S.MINOR,
+                               f"Agent setting {key} changed from {o} to {n}.", o, n))
+    return out
+
+
+def _workflow_changes(old: Dict[str, Any], new: Dict[str, Any]) -> List[DimensionImpact]:
+    if old == new:
+        return []
+    out = []
+    on, nn = set(old.get("nodes") or []), set(new.get("nodes") or [])
+    for node in sorted(nn - on):
+        out.append(_impact(_D.TASK_SCOPE, _S.SIGNIFICANT, f"Graph node '{node}' added.", "(none)", node))
+    for node in sorted(on - nn):
+        out.append(_impact(_D.TASK_SCOPE, _S.SIGNIFICANT, f"Graph node '{node}' removed.", node, "(removed)"))
+    oe, ne = set(old.get("edges") or []), set(new.get("edges") or [])
+    if oe != ne:
+        gated = [e for e in oe - ne if any(w in e.lower() for w in ("human", "review", "approv"))]
+        sev = _S.SIGNIFICANT if gated else _S.MINOR
+        bits = []
+        if ne - oe:
+            bits.append("added " + ", ".join(sorted(ne - oe)))
+        if oe - ne:
+            bits.append("removed " + ", ".join(sorted(oe - ne)))
+        out.append(_impact(_D.AUTONOMY, sev, f"Control flow between graph nodes changed ({'; '.join(bits)}).",
+                           sorted(oe), sorted(ne)))
+    ot, nt = old.get("tasks") or [], new.get("tasks") or []
+    if ot != nt:
+        if set(ot) != set(nt):
+            out.append(_impact(_D.TASK_SCOPE, _S.SIGNIFICANT, "Crew task list changed.", ot, nt))
+        else:
+            out.append(_impact(_D.TASK_SCOPE, _S.MINOR, "Crew task order changed.", ot, nt))
+    oa, na = old.get("agents") or [], new.get("agents") or []
+    if set(oa) != set(na):
+        out.append(_impact(_D.TASK_SCOPE, _S.MINOR, "Crew members changed.", oa, na))
+    for key, dim, what in (("agent", _D.TASK_SCOPE, "Executing agent"),
+                           ("context", _D.KNOWLEDGE_SCOPE, "Task context")):
+        o, n = old.get(key), new.get(key)
+        if o != n:
+            out.append(_impact(dim, _S.MINOR, f"{what} changed from {o} to {n}.", o, n))
+    return out
