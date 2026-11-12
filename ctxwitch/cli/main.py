@@ -1143,13 +1143,19 @@ def scan(path, framework, agent, ref, as_json, judge):
         if old_snap is None and new_snap is None:
             console.print("[yellow]No agent found in either revision.[/]")
             sys.exit(0)
-        for label, snap in (("was", old_snap), ("now", new_snap)):
-            if snap and snap.dynamic_fields:
-                console.print(
-                    f"[yellow]![/] unresolved in {label}: "
-                    f"{', '.join(snap.dynamic_fields)} "
-                    f"[dim](dynamic — not statically analyzable)[/]"
-                )
+        changed_unreadable = {u.field for u in getattr(report, "unresolved", [])}
+        untouched = [
+            f for f in dict.fromkeys(
+                (old_snap.dynamic_fields if old_snap else []) +
+                (new_snap.dynamic_fields if new_snap else [])
+            )
+            if f not in changed_unreadable
+        ]
+        if untouched:
+            console.print(
+                f"[dim]note: computed at runtime and unchanged in this diff: "
+                f"{', '.join(untouched)}[/]"
+            )
         _render_cbia_report(report)
         # Where to go next.
         if _in_tour_sandbox():
@@ -1186,6 +1192,20 @@ def scan(path, framework, agent, ref, as_json, judge):
             f"[bold]tools[/]        {', '.join(t['name'] for t in comp.get('tool_definitions', [])) or '[dim]none[/]'}",
             f"[bold]prompt[/]       {(snap.system_prompt[:80] + '…') if len(snap.system_prompt) > 80 else (snap.system_prompt or '[dim]—[/]')}",
         ]
+        if snap.kind in ("run", "graph"):
+            body = []  # model/prompt don't apply to a run call or a graph
+        for label, val in (
+            ("handoffs", ", ".join(snap.handoffs)),
+            ("mcp", ", ".join(str(m.get("name", "?")) for m in snap.mcp_servers)),
+            ("human gate", ", ".join(f"{k}={v}" for k, v in snap.hitl.items())),
+            ("limits", ", ".join(f"{k}={v}" for k, v in snap.limits.items())),
+            ("tool_choice", snap.tool_choice),
+            ("output", snap.output_schema.get("name") or snap.output_schema.get("type", "")),
+            ("reasoning", ", ".join(f"{k}={v}" for k, v in snap.reasoning.items())),
+            ("graph", ", ".join(snap.workflow.get("nodes", []))),
+        ):
+            if val:
+                body.append(f"[bold]{label:<12}[/] {val}")
         if snap.dynamic_fields:
             body.append(f"[yellow]unresolved[/]   {', '.join(snap.dynamic_fields)}")
         console.print(Panel(
