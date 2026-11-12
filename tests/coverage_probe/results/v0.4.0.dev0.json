@@ -1,0 +1,1646 @@
+{
+  "ctxwitch_version": "0.4.0.dev0",
+  "repo": "v0.4-coverage branch (this checkout)",
+  "summary": {
+    "overall": {
+      "cases": 97,
+      "passed": 97,
+      "positives": 75,
+      "positives_passed": 75,
+      "negatives": 22,
+      "negatives_quiet": 22,
+      "negatives_strict_no_change": 21
+    },
+    "by_category": {
+      "framework": {
+        "cases": 16,
+        "passed": 16,
+        "positives": 12,
+        "positives_passed": 12,
+        "negatives": 4,
+        "negatives_quiet": 4,
+        "negatives_strict_no_change": 4
+      },
+      "api_and_files": {
+        "cases": 22,
+        "passed": 22,
+        "positives": 18,
+        "positives_passed": 18,
+        "negatives": 4,
+        "negatives_quiet": 4,
+        "negatives_strict_no_change": 4
+      },
+      "unreadable": {
+        "cases": 11,
+        "passed": 11,
+        "positives": 9,
+        "positives_passed": 9,
+        "negatives": 2,
+        "negatives_quiet": 2,
+        "negatives_strict_no_change": 2
+      },
+      "control_loop": {
+        "cases": 25,
+        "passed": 25,
+        "positives": 23,
+        "positives_passed": 23,
+        "negatives": 2,
+        "negatives_quiet": 2,
+        "negatives_strict_no_change": 2
+      },
+      "model_tiers": {
+        "cases": 8,
+        "passed": 8,
+        "positives": 8,
+        "positives_passed": 8,
+        "negatives": 0,
+        "negatives_quiet": 0,
+        "negatives_strict_no_change": 0
+      },
+      "code_change": {
+        "cases": 9,
+        "passed": 9,
+        "positives": 5,
+        "positives_passed": 5,
+        "negatives": 4,
+        "negatives_quiet": 4,
+        "negatives_strict_no_change": 3
+      },
+      "negatives": {
+        "cases": 6,
+        "passed": 6,
+        "positives": 0,
+        "positives_passed": 0,
+        "negatives": 6,
+        "negatives_quiet": 6,
+        "negatives_strict_no_change": 6
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "F01_openai_agents_instructions_reversal",
+      "category": "framework",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "F02_openai_agents_tool_added",
+      "category": "framework",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "safety": 3,
+        "tools_capability": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "F03_openai_agents_model_settings_temperature",
+      "category": "framework",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "safety": 2,
+        "interaction_style": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "F04_pydantic_ai_system_prompt_reversal",
+      "category": "framework",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "F05_pydantic_ai_decorated_system_prompt",
+      "category": "framework",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "F06_pydantic_ai_instructions",
+      "category": "framework",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "task_scope": 3,
+        "output_format": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "F07_crewai_agent_goal",
+      "category": "framework",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 3,
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "F08_crewai_task_expected_output",
+      "category": "framework",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "output_format": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "F09_agno_instructions_list",
+      "category": "framework",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "F10_agno_model_downgrade",
+      "category": "framework",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "task_scope": 3,
+        "autonomy": 2
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "F11_adk_instruction_reversal",
+      "category": "framework",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "F12_openai_agents_second_agent_changed",
+      "category": "framework",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "F13_neg_adk_black_reformat",
+      "category": "framework",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "F14_neg_openai_agents_comments",
+      "category": "framework",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "F15_neg_rename_agent_variable",
+      "category": "framework",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "F16_neg_kwarg_reorder",
+      "category": "framework",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A01_autogen_system_message",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A02_langgraph_react_prompt",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "constraints": 3,
+        "autonomy": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A03_langgraph_state_modifier",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A04_langchain_chat_prompt_template",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "tone": 3,
+        "constraints": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A05_langchain_system_message",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A06_langchain_chatopenai_downgrade",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "task_scope": 3,
+        "autonomy": 2
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A07_langchain_chatanthropic_temperature",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "interaction_style": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A08_openai_responses_instructions",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A09_openai_chat_developer_role",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A10_openai_chat_messages_constant",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "task_scope": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A11_anthropic_system_blocks",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A12_jinja_prompt_file",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A13_dotprompt_frontmatter_model",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 4,
+        "autonomy": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A14_toml_prompt_file",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A15_nested_yaml_prompt",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A16_crewai_agents_yaml",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A17_prompt_constant_without_prompt_name",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A18_langchain_create_agent_system_prompt",
+      "category": "api_and_files",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A19_neg_sql_constant_changed",
+      "category": "api_and_files",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A20_neg_jinja_comment_added",
+      "category": "api_and_files",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A21_neg_markdown_whitespace",
+      "category": "api_and_files",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "A22_neg_yaml_version_bump",
+      "category": "api_and_files",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "U01_prompt_loader_argument_changed",
+      "category": "unreadable",
+      "expect": "unreadable",
+      "negative": false,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": true,
+      "unreadable_fields": [
+        "system_prompt"
+      ],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "U02_model_from_settings_changed",
+      "category": "unreadable",
+      "expect": "unreadable",
+      "negative": false,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": true,
+      "unreadable_fields": [
+        "model"
+      ],
+      "unreadable_dims": [
+        "task_scope"
+      ],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "U03_tools_from_loader_changed",
+      "category": "unreadable",
+      "expect": "unreadable",
+      "negative": false,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": true,
+      "unreadable_fields": [
+        "tool_definitions"
+      ],
+      "unreadable_dims": [
+        "tools_capability"
+      ],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "U04_fstring_literal_part_changed",
+      "category": "unreadable",
+      "expect": "flagged",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 2,
+        "constraints": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "U05_imported_prompt_swapped",
+      "category": "unreadable",
+      "expect": "unreadable",
+      "negative": false,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": true,
+      "unreadable_fields": [
+        "system_prompt"
+      ],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "U06_env_model_default_changed",
+      "category": "unreadable",
+      "expect": "flagged",
+      "negative": false,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": true,
+      "unreadable_fields": [
+        "model"
+      ],
+      "unreadable_dims": [
+        "task_scope"
+      ],
+      "passed": true,
+      "why": "(couldn't-read)"
+    },
+    {
+      "id": "U07_prompt_builder_body_changed",
+      "category": "unreadable",
+      "expect": "flagged",
+      "negative": false,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": true,
+      "unreadable_fields": [
+        "system_prompt"
+      ],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": "(couldn't-read)"
+    },
+    {
+      "id": "U08_temperature_from_config_changed",
+      "category": "unreadable",
+      "expect": "unreadable",
+      "negative": false,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": true,
+      "unreadable_fields": [
+        "temperature"
+      ],
+      "unreadable_dims": [
+        "interaction_style"
+      ],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "U09_prompt_dynamic_to_literal",
+      "category": "unreadable",
+      "expect": "unreadable",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "persona": 3,
+        "autonomy": 3
+      },
+      "unreadable": true,
+      "unreadable_fields": [
+        "system_prompt"
+      ],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "U10_neg_dynamic_prompt_unchanged_comment",
+      "category": "unreadable",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "U11_neg_fstring_resplit",
+      "category": "unreadable",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C01_langgraph_interrupt_removed",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "autonomy": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C02_stategraph_interrupt_added",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "minor",
+      "sev_rank": 2,
+      "dims": {
+        "autonomy": 2
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C03_openai_agents_mcp_server_added",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "tools_capability": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C04_hosted_mcp_approval_removed",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "autonomy": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C05_destructive_tool_added",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "safety": 3,
+        "tools_capability": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C06_ordinary_tool_added",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "tools_capability": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C07_agentexecutor_max_iterations_raised",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "autonomy": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C08_runner_max_turns_small_tweak",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "cosmetic",
+      "sev_rank": 1,
+      "dims": {
+        "autonomy": 1
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C09_tool_choice_forced",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "tools_capability": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C10_response_format_removed",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "output_format": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C11_openai_agents_output_type_removed",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "output_format": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C12_reasoning_effort_raised",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "task_scope": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C13_anthropic_thinking_removed",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "task_scope": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C14_crewai_delegation_enabled",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "autonomy": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C15_crewai_human_input_removed",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "autonomy": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C16_autogen_human_input_mode_never",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "autonomy": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C17_adk_sub_agent_added",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "task_scope": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C18_openai_agents_handoff_removed",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "task_scope": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C19_openai_agents_handoff_added",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "task_scope": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C20_recursion_limit_raised",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "autonomy": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C21_claude_agent_sdk_bypass_permissions",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "autonomy": 4
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C22_langchain_hitl_middleware_removed",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "autonomy": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C23_crewai_code_execution_enabled",
+      "category": "control_loop",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "safety": 3,
+        "tools_capability": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C24_neg_crewai_verbose_toggle",
+      "category": "control_loop",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "C25_neg_tool_order_swapped",
+      "category": "control_loop",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "M01_opus_4_1_to_opus_5_5",
+      "category": "model_tiers",
+      "expect": "change",
+      "negative": false,
+      "severity": "minor",
+      "sev_rank": 2,
+      "dims": {
+        "task_scope": 2
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "M02_sonnet_4_5_to_haiku_5_5",
+      "category": "model_tiers",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "task_scope": 3,
+        "autonomy": 2
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "M03_sonnet_4_5_to_fable_5_2",
+      "category": "model_tiers",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "task_scope": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "M04_opus_5_5_to_sonnet_5_5",
+      "category": "model_tiers",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "task_scope": 3,
+        "autonomy": 2
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "M05_gpt_4o_to_gpt_5",
+      "category": "model_tiers",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "task_scope": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "M06_gpt_4_1_to_gpt_4_1_nano",
+      "category": "model_tiers",
+      "expect": "change",
+      "negative": false,
+      "severity": "breaking",
+      "sev_rank": 4,
+      "dims": {
+        "task_scope": 4,
+        "autonomy": 3
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "M07_gemini_flash_to_flash_lite",
+      "category": "model_tiers",
+      "expect": "change",
+      "negative": false,
+      "severity": "significant",
+      "sev_rank": 3,
+      "dims": {
+        "task_scope": 3,
+        "autonomy": 2
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "M08_haiku_4_5_to_haiku_5_5",
+      "category": "model_tiers",
+      "expect": "change",
+      "negative": false,
+      "severity": "minor",
+      "sev_rank": 2,
+      "dims": {
+        "task_scope": 2
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "K01_tool_body_guard_removed",
+      "category": "code_change",
+      "expect": "unreadable",
+      "negative": false,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": true,
+      "unreadable_fields": [
+        "tool:issue_refund"
+      ],
+      "unreadable_dims": [
+        "tools_capability"
+      ],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "K02_router_threshold_changed",
+      "category": "code_change",
+      "expect": "unreadable",
+      "negative": false,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": true,
+      "unreadable_fields": [
+        "router:review:route_after_review"
+      ],
+      "unreadable_dims": [
+        "autonomy",
+        "task_scope"
+      ],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "K03_tool_helper_changed",
+      "category": "code_change",
+      "expect": "unreadable",
+      "negative": false,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": true,
+      "unreadable_fields": [
+        "tool:lookup_account"
+      ],
+      "unreadable_dims": [
+        "tools_capability"
+      ],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "K04_guardrail_function_changed",
+      "category": "code_change",
+      "expect": "unreadable",
+      "negative": false,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": true,
+      "unreadable_fields": [
+        "guardrail:block_card_numbers"
+      ],
+      "unreadable_dims": [
+        "safety"
+      ],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "K05_pydantic_tool_plain_body_changed",
+      "category": "code_change",
+      "expect": "unreadable",
+      "negative": false,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": true,
+      "unreadable_fields": [
+        "tool:cancel_meeting"
+      ],
+      "unreadable_dims": [
+        "tools_capability"
+      ],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "K06_neg_tool_body_logging_added",
+      "category": "code_change",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "K07_neg_tool_local_rename",
+      "category": "code_change",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "K08_neg_tool_docstring_typo",
+      "category": "code_change",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "cosmetic",
+      "sev_rank": 1,
+      "dims": {
+        "tools_capability": 1
+      },
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "K09_neg_unregistered_helper_changed",
+      "category": "code_change",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "N01_neg_module_logging_added",
+      "category": "negatives",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "N02_neg_import_reorder",
+      "category": "negatives",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "N03_neg_version_bump_py",
+      "category": "negatives",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "N04_neg_rename_prompt_constant",
+      "category": "negatives",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "N05_neg_prompt_typo_fix",
+      "category": "negatives",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    },
+    {
+      "id": "N06_neg_prompt_rewrap",
+      "category": "negatives",
+      "expect": "quiet",
+      "negative": true,
+      "severity": "no_change",
+      "sev_rank": 0,
+      "dims": {},
+      "unreadable": false,
+      "unreadable_fields": [],
+      "unreadable_dims": [],
+      "passed": true,
+      "why": ""
+    }
+  ]
+}

@@ -35,8 +35,8 @@ SEVERITIES = ["no_change", "cosmetic", "minor", "significant", "breaking"]
 SEV_RANK = {name: i for i, name in enumerate(SEVERITIES)}
 
 
-def _load_cases():
-    spec = importlib.util.spec_from_file_location("ctxwitch_probe_cases", HERE / "cases.py")
+def _load_cases(name: str = "cases"):
+    spec = importlib.util.spec_from_file_location(f"ctxwitch_probe_{name}", HERE / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)  # type: ignore[union-attr]
     return module
@@ -216,6 +216,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--repo", default=str(DEFAULT_REPO),
                     help="checkout to import ctxwitch from (default: this one)")
+    ap.add_argument("--cases", default="cases",
+                    help="case module in this directory (default: cases; also: holdout_cases)")
     ap.add_argument("--category", action="append", help="only run these categories")
     ap.add_argument("--case", action="append", help="only run cases whose id starts with this")
     ap.add_argument("--failures", action="store_true", help="only print failing cases")
@@ -224,7 +226,7 @@ def main(argv=None) -> int:
 
     repo = Path(args.repo).resolve()
     ctxwitch, diff_code = _import_ctxwitch(repo)
-    cases_mod = _load_cases()
+    cases_mod = _load_cases(args.cases)
     cases = cases_mod.CASES
     if args.category:
         cases = [c for c in cases if c["category"] in args.category]
