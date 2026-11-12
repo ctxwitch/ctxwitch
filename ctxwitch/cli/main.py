@@ -1102,7 +1102,9 @@ def _render_cbia_report(report):
 @cli.command()
 @click.argument("path", type=click.Path(exists=True))
 @click.option("--framework", "-f", default=None,
-              help="Force an adapter (adk, generic). Default: try all.")
+              help="Force an adapter (adk, openai-agents, pydantic-ai, crewai, agno, "
+                   "autogen, langchain, langgraph, claude-agent-sdk, generic). "
+                   "Default: try all.")
 @click.option("--agent", "-a", default=None,
               help="Select one agent by name/symbol when a file has several.")
 @click.option("--diff", "ref", default=None, metavar="GIT_REF",
@@ -1110,7 +1112,7 @@ def _render_cbia_report(report):
 @click.option("--json", "as_json", is_flag=True, help="Emit snapshot(s) as JSON.")
 @click.option("--judge", is_flag=True, help="Enable Tier-6 LLM judge (needs API key).")
 def scan(path, framework, agent, ref, as_json, judge):
-    """Extract the behavioral surface from agent CODE (ADK, LangGraph, raw SDK).
+    """Extract the behavioral surface from agent CODE and prompt/config files.
 
     Point ctxwitch at a Python agent instead of a witch.yaml:
 
@@ -1169,7 +1171,7 @@ def scan(path, framework, agent, ref, as_json, judge):
         snaps = [s for s in snaps if agent in (s.name, s.agent_symbol)]
     if not snaps:
         console.print("[yellow]No agent found. "
-                      "Try --framework adk|generic, or check the file.[/]")
+                      "Try --framework <adapter>, or check the file.[/]")
         sys.exit(0)
 
     if as_json:
