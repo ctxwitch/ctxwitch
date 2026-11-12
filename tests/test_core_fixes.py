@@ -147,7 +147,10 @@ class TestMerge:
 class TestModelTierRegistry:
     def test_known_tiers(self):
         assert _model_tier("claude-3-haiku") == 0
-        assert _model_tier("claude-sonnet-4-20250514") == 1
+        # v0.4 tier refresh: Sonnet 4+ is a large (tier-2) model; v0.3.x put
+        # every Sonnet in tier 1. Older Sonnets (3 / 3.5) stay tier 1.
+        assert _model_tier("claude-sonnet-4-20250514") == 2
+        assert _model_tier("claude-3-5-sonnet-20241022") == 1
         assert _model_tier("gpt-4o-mini") == 1  # unless_patterns demotes from tier 2
         assert _model_tier("gpt-4o") == 2
         assert _model_tier("o3-2025") == 3

@@ -3,20 +3,63 @@
 # Rules are evaluated top-down; the first rule whose pattern appears in the
 # (lowercased) model name wins, unless an unless_pattern also matches — then
 # evaluation falls through to the next rule. Unmatched names get default_tier.
+# Provider prefixes ("openai:", "anthropic/", "models/", Bedrock "us.anthropic.")
+# don't matter: patterns are substrings.
 #
 # Override without forking: point CTXWITCH_MODEL_TIERS at your own YAML file.
 #
 # Tier 0: small/fast   Tier 1: mid   Tier 2: large   Tier 3: frontier
+#
+# Ordering matters: small variants (nano, flash-lite, older haiku) are listed
+# first so e.g. "gpt-5-nano" never reaches the gpt-5 rule, and generation-
+# specific rules come before family fallbacks so a newer generation of a
+# family is never read as a downgrade from an older one (claude-opus-4-1 ->
+# claude-opus-5-5 is same-tier). Beware substrings: "gemini" contains "mini",
+# so variant exclusions use "-mini".
+#
+# Last refreshed for v0.4 (Nov 2026): Claude fable/opus/sonnet/haiku 5.x,
+# OpenAI GPT-5 / o-series / GPT-4.1, Gemini 2.5 / 3.
 
 default_tier: 1
 
 rules:
-  - tier: 3
-    patterns: ["o1", "o3", "deep-research", "opus-4", "fable", "mythos"]
-  - tier: 2
-    patterns: ["opus", "gpt-4o", "gpt-4-turbo", "pro", "gpt-5"]
-    unless_patterns: ["mini"]
-  - tier: 1
-    patterns: ["sonnet", "gpt-4o-mini", "flash", "gpt-3.5", "gemini-2"]
+  # ── tier 0: small / fast variants ─────────────────────────────────────────
   - tier: 0
-    patterns: ["haiku", "mini", "nano", "lite", "small", "tiny"]
+    patterns: ["nano", "flash-lite", "flash-8b", "gemma", "claude-3-haiku",
+               "claude-3-5-haiku", "claude-3.5-haiku", "claude-instant", "ministral",
+               "mistral-small", "-8b", "-7b", "-3b", "-1b", "tiny"]
+
+  # ── tier 3: frontier ──────────────────────────────────────────────────────
+  # Claude Fable / Mythos and Opus 4+; GPT-5 (incl. 5.x, -pro, -codex) and
+  # full o-series; Gemini 2.5 Pro / 3 Pro; deep-research style models.
+  - tier: 3
+    patterns: ["fable", "mythos", "opus-4", "opus-5", "opus-6", "4-opus", "5-opus",
+               "gpt-5", "o1", "o3", "deep-research", "deep-think",
+               "gemini-2.5-pro", "gemini-3-pro", "gemini-3.0-pro", "gemini-3.1-pro",
+               "grok-4"]
+    unless_patterns: ["-mini", "-lite", "flash"]
+
+  # ── tier 1: mid-size variants that would otherwise match a tier-2 family ──
+  - tier: 1
+    patterns: ["gpt-4o-mini", "gpt-4.1-mini", "grok-3-mini", "haiku-4", "haiku-5",
+               "haiku-6", "4-haiku", "5-haiku", "claude-3-5-sonnet", "claude-3.5-sonnet",
+               "claude-3-sonnet", "gpt-3.5"]
+
+  # ── tier 2: large ─────────────────────────────────────────────────────────
+  # Claude Sonnet 3.7+ and Opus 3; GPT-4 family, GPT-5 mini and small o-series
+  # reasoning models; Gemini 1.x Pro; other providers' flagship open models.
+  - tier: 2
+    patterns: ["sonnet-4", "sonnet-5", "sonnet-6", "4-sonnet", "5-sonnet", "3-7-sonnet",
+               "3.7-sonnet", "claude-3-opus", "gpt-5-mini", "o4-mini", "o3-mini",
+               "o1-mini", "gpt-4.1", "gpt-4o", "gpt-4-turbo", "gpt-4.5", "gpt-4",
+               "gemini-1.5-pro", "gemini-pro", "deepseek-r1", "deepseek-reasoner",
+               "deepseek-v3", "mistral-large", "llama-4", "405b", "grok-3"]
+
+  # ── family fallbacks (unversioned / unknown generations) ─────────────────
+  - tier: 2
+    patterns: ["opus", "pro", "large", "ultra"]
+  - tier: 1
+    patterns: ["sonnet", "flash", "gemini", "mistral-medium", "70b", "deepseek",
+               "llama", "qwen", "command-r"]
+  - tier: 0
+    patterns: ["haiku", "mini", "small", "lite"]
