@@ -129,66 +129,8 @@ def _load_toml(source: str) -> Any:
     try:
         import tomllib as _toml  # Python 3.11+
     except ImportError:  # pragma: no cover - depends on interpreter
-        try:
-            import tomli as _toml  # type: ignore[no-redef]
-        except ImportError:
-            return _mini_toml(source)
+        import tomli as _toml  # type: ignore[no-redef]  # declared dependency on Python < 3.11
     return _toml.loads(source)
-
-
-def _mini_toml(source: str) -> Dict[str, Any]:
-    """Tiny TOML subset (tables, strings incl. multi-line, numbers, bools,
-    flat arrays) — enough for prompt/config files when no TOML lib exists."""
-    root: Dict[str, Any] = {}
-    cur = root
-    lines = source.splitlines()
-    i = 0
-    while i < len(lines):
-        line = lines[i].strip()
-        i += 1
-        if not line or line.startswith("#"):
-            continue
-        if line.startswith("[") and line.endswith("]"):
-            cur = root
-            for part in line.strip("[]").split("."):
-                cur = cur.setdefault(part.strip().strip('"'), {})
-            continue
-        if "=" not in line:
-            continue
-        key, _, val = line.partition("=")
-        key, val = key.strip().strip('"'), val.strip()
-        for quote in ('"""', "'''"):
-            if val.startswith(quote):
-                rest = val[3:]
-                buf = []
-                while quote not in rest and i < len(lines):
-                    buf.append(rest)
-                    rest = lines[i]
-                    i += 1
-                buf.append(rest.split(quote)[0])
-                text = "\n".join(buf)
-                cur[key] = text[1:] if text.startswith("\n") else text
-                break
-        else:
-            cur[key] = _mini_toml_scalar(val)
-    return root
-
-
-def _mini_toml_scalar(val: str) -> Any:
-    val = val.split(" #")[0].strip()
-    if val.startswith(("\"", "'")):
-        return val[1:-1]
-    if val in ("true", "false"):
-        return val == "true"
-    if val.startswith("[") and val.endswith("]"):
-        return [_mini_toml_scalar(v.strip()) for v in val[1:-1].split(",") if v.strip()]
-    try:
-        return int(val)
-    except ValueError:
-        try:
-            return float(val)
-        except ValueError:
-            return val
 
 
 def _config_file_snapshot(source: str, source_file: str) -> Optional[BehavioralSnapshot]:

@@ -79,13 +79,6 @@ def test_toml_prompt_file():
     assert "Never reset passwords." in snap.system_prompt
 
 
-def test_mini_toml_fallback_parser():
-    from ctxwitch.extract.extractor import _mini_toml
-
-    data = _mini_toml('top = 1\n[a.b]\nname = "x"\nflag = true\ntext = """\nline1\nline2"""\n')
-    assert data == {"top": 1, "a": {"b": {"name": "x", "flag": True, "text": "line1\nline2"}}}
-
-
 def test_nested_yaml_prompt_and_llm_block():
     src = ("agent:\n  llm:\n    model: gpt-4o\n    temperature: 0.1\n  prompts:\n"
            "    system: |\n      You are a claims assistant.\n      Never approve claims.\n")

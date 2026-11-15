@@ -31,6 +31,7 @@ dependencies = [
     "rich>=13.0",
     "gitpython>=3.1",
     "jsonschema>=4.17",
+    "tomli>=1.1; python_version < '3.11'",
 ]
 
 [project.optional-dependencies]
