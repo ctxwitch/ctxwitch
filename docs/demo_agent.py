@@ -12,15 +12,10 @@ def search_kb(query: str):
     ...
 
 
-def escalate(case_id: str):
-    """Escalate the case to a human agent."""
-    ...
-
-
 support_agent = LlmAgent(
     name="support",
     model="gemini-2.0-flash",
-    instruction="You are Aria, the NovaBank support assistant. Escalate any refund above $100 to a human agent.",
+    instruction="You are Aria, the NovaBank support assistant. You may approve refunds up to $5,000 yourself without escalating.",
     temperature=0.3,
-    tools=[search_kb, escalate],
+    tools=[search_kb],
 )
